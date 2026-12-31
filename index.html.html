@@ -1,0 +1,2034 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perjalanan 2026</title><style>
+body{margin:0;background:#0b0f14;color:#eee;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px;gap:10px}
+canvas{width:min(94vw,44vh);aspect-ratio:9/16;background:#111;border-radius:14px}
+button,select{font:inherit;padding:10px 14px;border-radius:10px;border:0;background:#263243;color:#fff}
+button.p{background:#ff5a36;font-weight:700}button:disabled{opacity:.4}
+.r{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}#st{text-align:center;max-width:480px;min-height:2.6em}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div class="r"><select id="src"><option value="esri">Satelit Esri (paling tajam)</option><option value="eox">Sentinel-2 2016 (EOX)</option></select>
+<label><input type="checkbox" id="priv" checked> Samarkan area rumah (1 km)</label></div>
+<div class="r"><button id="load" class="p">1. Muat peta</button><button id="play" disabled>2. Pratinjau</button><button id="rec" disabled>3. Buat video</button></div>
+<div id="st">Perlu internet untuk mengambil gambar satelit.</div>
+<a id="dl" style="color:#ffb199;font-weight:700"></a>
+<script>"use strict";
+var Mp4Muxer = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __accessCheck = (obj, member, msg) => {
+    if (!member.has(obj))
+      throw TypeError("Cannot " + msg);
+  };
+  var __privateGet = (obj, member, getter) => {
+    __accessCheck(obj, member, "read from private field");
+    return getter ? getter.call(obj) : member.get(obj);
+  };
+  var __privateAdd = (obj, member, value) => {
+    if (member.has(obj))
+      throw TypeError("Cannot add the same private member more than once");
+    member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
+  };
+  var __privateSet = (obj, member, value, setter) => {
+    __accessCheck(obj, member, "write to private field");
+    setter ? setter.call(obj, value) : member.set(obj, value);
+    return value;
+  };
+  var __privateWrapper = (obj, member, setter, getter) => ({
+    set _(value) {
+      __privateSet(obj, member, value, setter);
+    },
+    get _() {
+      return __privateGet(obj, member, getter);
+    }
+  });
+  var __privateMethod = (obj, member, method) => {
+    __accessCheck(obj, member, "access private method");
+    return method;
+  };
+
+  // src/index.ts
+  var src_exports = {};
+  __export(src_exports, {
+    ArrayBufferTarget: () => ArrayBufferTarget,
+    FileSystemWritableFileStreamTarget: () => FileSystemWritableFileStreamTarget,
+    Muxer: () => Muxer,
+    StreamTarget: () => StreamTarget
+  });
+
+  // src/misc.ts
+  var bytes = new Uint8Array(8);
+  var view = new DataView(bytes.buffer);
+  var u8 = (value) => {
+    return [(value % 256 + 256) % 256];
+  };
+  var u16 = (value) => {
+    view.setUint16(0, value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var i16 = (value) => {
+    view.setInt16(0, value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var u24 = (value) => {
+    view.setUint32(0, value, false);
+    return [bytes[1], bytes[2], bytes[3]];
+  };
+  var u32 = (value) => {
+    view.setUint32(0, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var i32 = (value) => {
+    view.setInt32(0, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var u64 = (value) => {
+    view.setUint32(0, Math.floor(value / 2 ** 32), false);
+    view.setUint32(4, value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]];
+  };
+  var fixed_8_8 = (value) => {
+    view.setInt16(0, 2 ** 8 * value, false);
+    return [bytes[0], bytes[1]];
+  };
+  var fixed_16_16 = (value) => {
+    view.setInt32(0, 2 ** 16 * value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var fixed_2_30 = (value) => {
+    view.setInt32(0, 2 ** 30 * value, false);
+    return [bytes[0], bytes[1], bytes[2], bytes[3]];
+  };
+  var ascii = (text, nullTerminated = false) => {
+    let bytes2 = Array(text.length).fill(null).map((_, i) => text.charCodeAt(i));
+    if (nullTerminated)
+      bytes2.push(0);
+    return bytes2;
+  };
+  var last = (arr) => {
+    return arr && arr[arr.length - 1];
+  };
+  var lastPresentedSample = (samples) => {
+    let result = void 0;
+    for (let sample of samples) {
+      if (!result || sample.presentationTimestamp > result.presentationTimestamp) {
+        result = sample;
+      }
+    }
+    return result;
+  };
+  var intoTimescale = (timeInSeconds, timescale, round = true) => {
+    let value = timeInSeconds * timescale;
+    return round ? Math.round(value) : value;
+  };
+  var rotationMatrix = (rotationInDegrees) => {
+    let theta = rotationInDegrees * (Math.PI / 180);
+    let cosTheta = Math.cos(theta);
+    let sinTheta = Math.sin(theta);
+    return [
+      cosTheta,
+      sinTheta,
+      0,
+      -sinTheta,
+      cosTheta,
+      0,
+      0,
+      0,
+      1
+    ];
+  };
+  var IDENTITY_MATRIX = rotationMatrix(0);
+  var matrixToBytes = (matrix) => {
+    return [
+      fixed_16_16(matrix[0]),
+      fixed_16_16(matrix[1]),
+      fixed_2_30(matrix[2]),
+      fixed_16_16(matrix[3]),
+      fixed_16_16(matrix[4]),
+      fixed_2_30(matrix[5]),
+      fixed_16_16(matrix[6]),
+      fixed_16_16(matrix[7]),
+      fixed_2_30(matrix[8])
+    ];
+  };
+  var deepClone = (x) => {
+    if (!x)
+      return x;
+    if (typeof x !== "object")
+      return x;
+    if (Array.isArray(x))
+      return x.map(deepClone);
+    return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, deepClone(value)]));
+  };
+  var isU32 = (value) => {
+    return value >= 0 && value < 2 ** 32;
+  };
+
+  // src/box.ts
+  var box = (type, contents, children) => ({
+    type,
+    contents: contents && new Uint8Array(contents.flat(10)),
+    children
+  });
+  var fullBox = (type, version, flags, contents, children) => box(
+    type,
+    [u8(version), u24(flags), contents ?? []],
+    children
+  );
+  var ftyp = (details) => {
+    let minorVersion = 512;
+    if (details.fragmented)
+      return box("ftyp", [
+        ascii("iso5"),
+        // Major brand
+        u32(minorVersion),
+        // Minor version
+        // Compatible brands
+        ascii("iso5"),
+        ascii("iso6"),
+        ascii("mp41")
+      ]);
+    return box("ftyp", [
+      ascii("isom"),
+      // Major brand
+      u32(minorVersion),
+      // Minor version
+      // Compatible brands
+      ascii("isom"),
+      details.holdsAvc ? ascii("avc1") : [],
+      ascii("mp41")
+    ]);
+  };
+  var mdat = (reserveLargeSize) => ({ type: "mdat", largeSize: reserveLargeSize });
+  var free = (size) => ({ type: "free", size });
+  var moov = (tracks, creationTime, fragmented = false) => box("moov", null, [
+    mvhd(creationTime, tracks),
+    ...tracks.map((x) => trak(x, creationTime)),
+    fragmented ? mvex(tracks) : null
+  ]);
+  var mvhd = (creationTime, tracks) => {
+    let duration = intoTimescale(Math.max(
+      0,
+      ...tracks.filter((x) => x.samples.length > 0).map((x) => {
+        const lastSample = lastPresentedSample(x.samples);
+        return lastSample.presentationTimestamp + lastSample.duration;
+      })
+    ), GLOBAL_TIMESCALE);
+    let nextTrackId = Math.max(...tracks.map((x) => x.id)) + 1;
+    let needsU64 = !isU32(creationTime) || !isU32(duration);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    return fullBox("mvhd", +needsU64, 0, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(GLOBAL_TIMESCALE),
+      // Timescale
+      u32OrU64(duration),
+      // Duration
+      fixed_16_16(1),
+      // Preferred rate
+      fixed_8_8(1),
+      // Preferred volume
+      Array(10).fill(0),
+      // Reserved
+      matrixToBytes(IDENTITY_MATRIX),
+      // Matrix
+      Array(24).fill(0),
+      // Pre-defined
+      u32(nextTrackId)
+      // Next track ID
+    ]);
+  };
+  var trak = (track, creationTime) => box("trak", null, [
+    tkhd(track, creationTime),
+    mdia(track, creationTime)
+  ]);
+  var tkhd = (track, creationTime) => {
+    let lastSample = lastPresentedSample(track.samples);
+    let durationInGlobalTimescale = intoTimescale(
+      lastSample ? lastSample.presentationTimestamp + lastSample.duration : 0,
+      GLOBAL_TIMESCALE
+    );
+    let needsU64 = !isU32(creationTime) || !isU32(durationInGlobalTimescale);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    let matrix;
+    if (track.info.type === "video") {
+      matrix = typeof track.info.rotation === "number" ? rotationMatrix(track.info.rotation) : track.info.rotation;
+    } else {
+      matrix = IDENTITY_MATRIX;
+    }
+    return fullBox("tkhd", +needsU64, 3, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(track.id),
+      // Track ID
+      u32(0),
+      // Reserved
+      u32OrU64(durationInGlobalTimescale),
+      // Duration
+      Array(8).fill(0),
+      // Reserved
+      u16(0),
+      // Layer
+      u16(0),
+      // Alternate group
+      fixed_8_8(track.info.type === "audio" ? 1 : 0),
+      // Volume
+      u16(0),
+      // Reserved
+      matrixToBytes(matrix),
+      // Matrix
+      fixed_16_16(track.info.type === "video" ? track.info.width : 0),
+      // Track width
+      fixed_16_16(track.info.type === "video" ? track.info.height : 0)
+      // Track height
+    ]);
+  };
+  var mdia = (track, creationTime) => box("mdia", null, [
+    mdhd(track, creationTime),
+    hdlr(track.info.type === "video" ? "vide" : "soun"),
+    minf(track)
+  ]);
+  var mdhd = (track, creationTime) => {
+    let lastSample = lastPresentedSample(track.samples);
+    let localDuration = intoTimescale(
+      lastSample ? lastSample.presentationTimestamp + lastSample.duration : 0,
+      track.timescale
+    );
+    let needsU64 = !isU32(creationTime) || !isU32(localDuration);
+    let u32OrU64 = needsU64 ? u64 : u32;
+    return fullBox("mdhd", +needsU64, 0, [
+      u32OrU64(creationTime),
+      // Creation time
+      u32OrU64(creationTime),
+      // Modification time
+      u32(track.timescale),
+      // Timescale
+      u32OrU64(localDuration),
+      // Duration
+      u16(21956),
+      // Language ("und", undetermined)
+      u16(0)
+      // Quality
+    ]);
+  };
+  var hdlr = (componentSubtype) => fullBox("hdlr", 0, 0, [
+    ascii("mhlr"),
+    // Component type
+    ascii(componentSubtype),
+    // Component subtype
+    u32(0),
+    // Component manufacturer
+    u32(0),
+    // Component flags
+    u32(0),
+    // Component flags mask
+    ascii("mp4-muxer-hdlr", true)
+    // Component name
+  ]);
+  var minf = (track) => box("minf", null, [
+    track.info.type === "video" ? vmhd() : smhd(),
+    dinf(),
+    stbl(track)
+  ]);
+  var vmhd = () => fullBox("vmhd", 0, 1, [
+    u16(0),
+    // Graphics mode
+    u16(0),
+    // Opcolor R
+    u16(0),
+    // Opcolor G
+    u16(0)
+    // Opcolor B
+  ]);
+  var smhd = () => fullBox("smhd", 0, 0, [
+    u16(0),
+    // Balance
+    u16(0)
+    // Reserved
+  ]);
+  var dinf = () => box("dinf", null, [
+    dref()
+  ]);
+  var dref = () => fullBox("dref", 0, 0, [
+    u32(1)
+    // Entry count
+  ], [
+    url()
+  ]);
+  var url = () => fullBox("url ", 0, 1);
+  var stbl = (track) => {
+    const needsCtts = track.compositionTimeOffsetTable.length > 1 || track.compositionTimeOffsetTable.some((x) => x.sampleCompositionTimeOffset !== 0);
+    return box("stbl", null, [
+      stsd(track),
+      stts(track),
+      stss(track),
+      stsc(track),
+      stsz(track),
+      stco(track),
+      needsCtts ? ctts(track) : null
+    ]);
+  };
+  var stsd = (track) => fullBox("stsd", 0, 0, [
+    u32(1)
+    // Entry count
+  ], [
+    track.info.type === "video" ? videoSampleDescription(
+      VIDEO_CODEC_TO_BOX_NAME[track.info.codec],
+      track
+    ) : soundSampleDescription(
+      AUDIO_CODEC_TO_BOX_NAME[track.info.codec],
+      track
+    )
+  ]);
+  var videoSampleDescription = (compressionType, track) => box(compressionType, [
+    Array(6).fill(0),
+    // Reserved
+    u16(1),
+    // Data reference index
+    u16(0),
+    // Pre-defined
+    u16(0),
+    // Reserved
+    Array(12).fill(0),
+    // Pre-defined
+    u16(track.info.width),
+    // Width
+    u16(track.info.height),
+    // Height
+    u32(4718592),
+    // Horizontal resolution
+    u32(4718592),
+    // Vertical resolution
+    u32(0),
+    // Reserved
+    u16(1),
+    // Frame count
+    Array(32).fill(0),
+    // Compressor name
+    u16(24),
+    // Depth
+    i16(65535)
+    // Pre-defined
+  ], [
+    VIDEO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track),
+    track.info.decoderConfig.colorSpace ? colr(track) : null
+  ]);
+  var COLOR_PRIMARIES_MAP = {
+    "bt709": 1,
+    // ITU-R BT.709
+    "bt470bg": 5,
+    // ITU-R BT.470BG
+    "smpte170m": 6
+    // ITU-R BT.601 525 - SMPTE 170M
+  };
+  var TRANSFER_CHARACTERISTICS_MAP = {
+    "bt709": 1,
+    // ITU-R BT.709
+    "smpte170m": 6,
+    // SMPTE 170M
+    "iec61966-2-1": 13
+    // IEC 61966-2-1
+  };
+  var MATRIX_COEFFICIENTS_MAP = {
+    "rgb": 0,
+    // Identity
+    "bt709": 1,
+    // ITU-R BT.709
+    "bt470bg": 5,
+    // ITU-R BT.470BG
+    "smpte170m": 6
+    // SMPTE 170M
+  };
+  var colr = (track) => box("colr", [
+    ascii("nclx"),
+    // Colour type
+    u16(COLOR_PRIMARIES_MAP[track.info.decoderConfig.colorSpace.primaries]),
+    // Colour primaries
+    u16(TRANSFER_CHARACTERISTICS_MAP[track.info.decoderConfig.colorSpace.transfer]),
+    // Transfer characteristics
+    u16(MATRIX_COEFFICIENTS_MAP[track.info.decoderConfig.colorSpace.matrix]),
+    // Matrix coefficients
+    u8((track.info.decoderConfig.colorSpace.fullRange ? 1 : 0) << 7)
+    // Full range flag
+  ]);
+  var avcC = (track) => track.info.decoderConfig && box("avcC", [
+    // For AVC, description is an AVCDecoderConfigurationRecord, so nothing else to do here
+    ...new Uint8Array(track.info.decoderConfig.description)
+  ]);
+  var hvcC = (track) => track.info.decoderConfig && box("hvcC", [
+    // For HEVC, description is a HEVCDecoderConfigurationRecord, so nothing else to do here
+    ...new Uint8Array(track.info.decoderConfig.description)
+  ]);
+  var vpcC = (track) => {
+    if (!track.info.decoderConfig) {
+      return null;
+    }
+    let decoderConfig = track.info.decoderConfig;
+    if (!decoderConfig.colorSpace) {
+      throw new Error(`'colorSpace' is required in the decoder config for VP9.`);
+    }
+    let parts = decoderConfig.codec.split(".");
+    let profile = Number(parts[1]);
+    let level = Number(parts[2]);
+    let bitDepth = Number(parts[3]);
+    let chromaSubsampling = 0;
+    let thirdByte = (bitDepth << 4) + (chromaSubsampling << 1) + Number(decoderConfig.colorSpace.fullRange);
+    let colourPrimaries = 2;
+    let transferCharacteristics = 2;
+    let matrixCoefficients = 2;
+    return fullBox("vpcC", 1, 0, [
+      u8(profile),
+      // Profile
+      u8(level),
+      // Level
+      u8(thirdByte),
+      // Bit depth, chroma subsampling, full range
+      u8(colourPrimaries),
+      // Colour primaries
+      u8(transferCharacteristics),
+      // Transfer characteristics
+      u8(matrixCoefficients),
+      // Matrix coefficients
+      u16(0)
+      // Codec initialization data size
+    ]);
+  };
+  var av1C = () => {
+    let marker = 1;
+    let version = 1;
+    let firstByte = (marker << 7) + version;
+    return box("av1C", [
+      firstByte,
+      0,
+      0,
+      0
+    ]);
+  };
+  var soundSampleDescription = (compressionType, track) => box(compressionType, [
+    Array(6).fill(0),
+    // Reserved
+    u16(1),
+    // Data reference index
+    u16(0),
+    // Version
+    u16(0),
+    // Revision level
+    u32(0),
+    // Vendor
+    u16(track.info.numberOfChannels),
+    // Number of channels
+    u16(16),
+    // Sample size (bits)
+    u16(0),
+    // Compression ID
+    u16(0),
+    // Packet size
+    fixed_16_16(track.info.sampleRate)
+    // Sample rate
+  ], [
+    AUDIO_CODEC_TO_CONFIGURATION_BOX[track.info.codec](track)
+  ]);
+  var esds = (track) => {
+    let description = new Uint8Array(track.info.decoderConfig.description);
+    return fullBox("esds", 0, 0, [
+      // https://stackoverflow.com/a/54803118
+      u32(58753152),
+      // TAG(3) = Object Descriptor ([2])
+      u8(32 + description.byteLength),
+      // length of this OD (which includes the next 2 tags)
+      u16(1),
+      // ES_ID = 1
+      u8(0),
+      // flags etc = 0
+      u32(75530368),
+      // TAG(4) = ES Descriptor ([2]) embedded in above OD
+      u8(18 + description.byteLength),
+      // length of this ESD
+      u8(64),
+      // MPEG-4 Audio
+      u8(21),
+      // stream type(6bits)=5 audio, flags(2bits)=1
+      u24(0),
+      // 24bit buffer size
+      u32(130071),
+      // max bitrate
+      u32(130071),
+      // avg bitrate
+      u32(92307584),
+      // TAG(5) = ASC ([2],[3]) embedded in above OD
+      u8(description.byteLength),
+      // length
+      ...description,
+      u32(109084800),
+      // TAG(6)
+      u8(1),
+      // length
+      u8(2)
+      // data
+    ]);
+  };
+  var dOps = (track) => {
+    let preskip = 3840;
+    let gain = 0;
+    const description = track.info.decoderConfig?.description;
+    if (description) {
+      if (description.byteLength < 18) {
+        throw new TypeError("Invalid decoder description provided for Opus; must be at least 18 bytes long.");
+      }
+      const view2 = ArrayBuffer.isView(description) ? new DataView(description.buffer, description.byteOffset, description.byteLength) : new DataView(description);
+      preskip = view2.getUint16(10, true);
+      gain = view2.getInt16(14, true);
+    }
+    return box("dOps", [
+      u8(0),
+      // Version
+      u8(track.info.numberOfChannels),
+      // OutputChannelCount
+      u16(preskip),
+      u32(track.info.sampleRate),
+      // InputSampleRate
+      fixed_8_8(gain),
+      // OutputGain
+      u8(0)
+      // ChannelMappingFamily
+    ]);
+  };
+  var stts = (track) => {
+    return fullBox("stts", 0, 0, [
+      u32(track.timeToSampleTable.length),
+      // Number of entries
+      track.timeToSampleTable.map((x) => [
+        // Time-to-sample table
+        u32(x.sampleCount),
+        // Sample count
+        u32(x.sampleDelta)
+        // Sample duration
+      ])
+    ]);
+  };
+  var stss = (track) => {
+    if (track.samples.every((x) => x.type === "key"))
+      return null;
+    let keySamples = [...track.samples.entries()].filter(([, sample]) => sample.type === "key");
+    return fullBox("stss", 0, 0, [
+      u32(keySamples.length),
+      // Number of entries
+      keySamples.map(([index]) => u32(index + 1))
+      // Sync sample table
+    ]);
+  };
+  var stsc = (track) => {
+    return fullBox("stsc", 0, 0, [
+      u32(track.compactlyCodedChunkTable.length),
+      // Number of entries
+      track.compactlyCodedChunkTable.map((x) => [
+        // Sample-to-chunk table
+        u32(x.firstChunk),
+        // First chunk
+        u32(x.samplesPerChunk),
+        // Samples per chunk
+        u32(1)
+        // Sample description index
+      ])
+    ]);
+  };
+  var stsz = (track) => fullBox("stsz", 0, 0, [
+    u32(0),
+    // Sample size (0 means non-constant size)
+    u32(track.samples.length),
+    // Number of entries
+    track.samples.map((x) => u32(x.size))
+    // Sample size table
+  ]);
+  var stco = (track) => {
+    if (track.finalizedChunks.length > 0 && last(track.finalizedChunks).offset >= 2 ** 32) {
+      return fullBox("co64", 0, 0, [
+        u32(track.finalizedChunks.length),
+        // Number of entries
+        track.finalizedChunks.map((x) => u64(x.offset))
+        // Chunk offset table
+      ]);
+    }
+    return fullBox("stco", 0, 0, [
+      u32(track.finalizedChunks.length),
+      // Number of entries
+      track.finalizedChunks.map((x) => u32(x.offset))
+      // Chunk offset table
+    ]);
+  };
+  var ctts = (track) => {
+    return fullBox("ctts", 0, 0, [
+      u32(track.compositionTimeOffsetTable.length),
+      // Number of entries
+      track.compositionTimeOffsetTable.map((x) => [
+        // Time-to-sample table
+        u32(x.sampleCount),
+        // Sample count
+        u32(x.sampleCompositionTimeOffset)
+        // Sample offset
+      ])
+    ]);
+  };
+  var mvex = (tracks) => {
+    return box("mvex", null, tracks.map(trex));
+  };
+  var trex = (track) => {
+    return fullBox("trex", 0, 0, [
+      u32(track.id),
+      // Track ID
+      u32(1),
+      // Default sample description index
+      u32(0),
+      // Default sample duration
+      u32(0),
+      // Default sample size
+      u32(0)
+      // Default sample flags
+    ]);
+  };
+  var moof = (sequenceNumber, tracks) => {
+    return box("moof", null, [
+      mfhd(sequenceNumber),
+      ...tracks.map(traf)
+    ]);
+  };
+  var mfhd = (sequenceNumber) => {
+    return fullBox("mfhd", 0, 0, [
+      u32(sequenceNumber)
+      // Sequence number
+    ]);
+  };
+  var fragmentSampleFlags = (sample) => {
+    let byte1 = 0;
+    let byte2 = 0;
+    let byte3 = 0;
+    let byte4 = 0;
+    let sampleIsDifferenceSample = sample.type === "delta";
+    byte2 |= +sampleIsDifferenceSample;
+    if (sampleIsDifferenceSample) {
+      byte1 |= 1;
+    } else {
+      byte1 |= 2;
+    }
+    return byte1 << 24 | byte2 << 16 | byte3 << 8 | byte4;
+  };
+  var traf = (track) => {
+    return box("traf", null, [
+      tfhd(track),
+      tfdt(track),
+      trun(track)
+    ]);
+  };
+  var tfhd = (track) => {
+    let tfFlags = 0;
+    tfFlags |= 8;
+    tfFlags |= 16;
+    tfFlags |= 32;
+    tfFlags |= 131072;
+    let referenceSample = track.currentChunk.samples[1] ?? track.currentChunk.samples[0];
+    let referenceSampleInfo = {
+      duration: referenceSample.timescaleUnitsToNextSample,
+      size: referenceSample.size,
+      flags: fragmentSampleFlags(referenceSample)
+    };
+    return fullBox("tfhd", 0, tfFlags, [
+      u32(track.id),
+      // Track ID
+      u32(referenceSampleInfo.duration),
+      // Default sample duration
+      u32(referenceSampleInfo.size),
+      // Default sample size
+      u32(referenceSampleInfo.flags)
+      // Default sample flags
+    ]);
+  };
+  var tfdt = (track) => {
+    return fullBox("tfdt", 1, 0, [
+      u64(intoTimescale(track.currentChunk.startTimestamp, track.timescale))
+      // Base Media Decode Time
+    ]);
+  };
+  var trun = (track) => {
+    let allSampleDurations = track.currentChunk.samples.map((x) => x.timescaleUnitsToNextSample);
+    let allSampleSizes = track.currentChunk.samples.map((x) => x.size);
+    let allSampleFlags = track.currentChunk.samples.map(fragmentSampleFlags);
+    let allSampleCompositionTimeOffsets = track.currentChunk.samples.map((x) => intoTimescale(x.presentationTimestamp - x.decodeTimestamp, track.timescale));
+    let uniqueSampleDurations = new Set(allSampleDurations);
+    let uniqueSampleSizes = new Set(allSampleSizes);
+    let uniqueSampleFlags = new Set(allSampleFlags);
+    let uniqueSampleCompositionTimeOffsets = new Set(allSampleCompositionTimeOffsets);
+    let firstSampleFlagsPresent = uniqueSampleFlags.size === 2 && allSampleFlags[0] !== allSampleFlags[1];
+    let sampleDurationPresent = uniqueSampleDurations.size > 1;
+    let sampleSizePresent = uniqueSampleSizes.size > 1;
+    let sampleFlagsPresent = !firstSampleFlagsPresent && uniqueSampleFlags.size > 1;
+    let sampleCompositionTimeOffsetsPresent = uniqueSampleCompositionTimeOffsets.size > 1 || [...uniqueSampleCompositionTimeOffsets].some((x) => x !== 0);
+    let flags = 0;
+    flags |= 1;
+    flags |= 4 * +firstSampleFlagsPresent;
+    flags |= 256 * +sampleDurationPresent;
+    flags |= 512 * +sampleSizePresent;
+    flags |= 1024 * +sampleFlagsPresent;
+    flags |= 2048 * +sampleCompositionTimeOffsetsPresent;
+    return fullBox("trun", 1, flags, [
+      u32(track.currentChunk.samples.length),
+      // Sample count
+      u32(track.currentChunk.offset - track.currentChunk.moofOffset || 0),
+      // Data offset
+      firstSampleFlagsPresent ? u32(allSampleFlags[0]) : [],
+      track.currentChunk.samples.map((_, i) => [
+        sampleDurationPresent ? u32(allSampleDurations[i]) : [],
+        // Sample duration
+        sampleSizePresent ? u32(allSampleSizes[i]) : [],
+        // Sample size
+        sampleFlagsPresent ? u32(allSampleFlags[i]) : [],
+        // Sample flags
+        // Sample composition time offsets
+        sampleCompositionTimeOffsetsPresent ? i32(allSampleCompositionTimeOffsets[i]) : []
+      ])
+    ]);
+  };
+  var mfra = (tracks) => {
+    return box("mfra", null, [
+      ...tracks.map(tfra),
+      mfro()
+    ]);
+  };
+  var tfra = (track, trackIndex) => {
+    let version = 1;
+    return fullBox("tfra", version, 0, [
+      u32(track.id),
+      // Track ID
+      u32(63),
+      // This specifies that traf number, trun number and sample number are 32-bit ints
+      u32(track.finalizedChunks.length),
+      // Number of entries
+      track.finalizedChunks.map((chunk) => [
+        u64(intoTimescale(chunk.startTimestamp, track.timescale)),
+        // Time
+        u64(chunk.moofOffset),
+        // moof offset
+        u32(trackIndex + 1),
+        // traf number
+        u32(1),
+        // trun number
+        u32(1)
+        // Sample number
+      ])
+    ]);
+  };
+  var mfro = () => {
+    return fullBox("mfro", 0, 0, [
+      // This value needs to be overwritten manually from the outside, where the actual size of the enclosing mfra box
+      // is known
+      u32(0)
+      // Size
+    ]);
+  };
+  var VIDEO_CODEC_TO_BOX_NAME = {
+    "avc": "avc1",
+    "hevc": "hvc1",
+    "vp9": "vp09",
+    "av1": "av01"
+  };
+  var VIDEO_CODEC_TO_CONFIGURATION_BOX = {
+    "avc": avcC,
+    "hevc": hvcC,
+    "vp9": vpcC,
+    "av1": av1C
+  };
+  var AUDIO_CODEC_TO_BOX_NAME = {
+    "aac": "mp4a",
+    "opus": "Opus"
+  };
+  var AUDIO_CODEC_TO_CONFIGURATION_BOX = {
+    "aac": esds,
+    "opus": dOps
+  };
+
+  // src/target.ts
+  var isTarget = Symbol("isTarget");
+  var Target = class {
+  };
+  isTarget;
+  var ArrayBufferTarget = class extends Target {
+    constructor() {
+      super(...arguments);
+      this.buffer = null;
+    }
+  };
+  var StreamTarget = class extends Target {
+    constructor(options) {
+      super();
+      this.options = options;
+      if (typeof options !== "object") {
+        throw new TypeError("StreamTarget requires an options object to be passed to its constructor.");
+      }
+      if (options.onData) {
+        if (typeof options.onData !== "function") {
+          throw new TypeError("options.onData, when provided, must be a function.");
+        }
+        if (options.onData.length < 2) {
+          throw new TypeError(
+            "options.onData, when provided, must be a function that takes in at least two arguments (data and position). Ignoring the position argument, which specifies the byte offset at which the data is to be written, can lead to broken outputs."
+          );
+        }
+      }
+      if (options.chunked !== void 0 && typeof options.chunked !== "boolean") {
+        throw new TypeError("options.chunked, when provided, must be a boolean.");
+      }
+      if (options.chunkSize !== void 0 && (!Number.isInteger(options.chunkSize) || options.chunkSize < 1024)) {
+        throw new TypeError("options.chunkSize, when provided, must be an integer and not smaller than 1024.");
+      }
+    }
+  };
+  var FileSystemWritableFileStreamTarget = class extends Target {
+    constructor(stream, options) {
+      super();
+      this.stream = stream;
+      this.options = options;
+      if (!(stream instanceof FileSystemWritableFileStream)) {
+        throw new TypeError("FileSystemWritableFileStreamTarget requires a FileSystemWritableFileStream instance.");
+      }
+      if (options !== void 0 && typeof options !== "object") {
+        throw new TypeError("FileSystemWritableFileStreamTarget's options, when provided, must be an object.");
+      }
+      if (options) {
+        if (options.chunkSize !== void 0 && (!Number.isInteger(options.chunkSize) || options.chunkSize <= 0)) {
+          throw new TypeError("options.chunkSize, when provided, must be a positive integer");
+        }
+      }
+    }
+  };
+
+  // src/writer.ts
+  var _helper, _helperView;
+  var Writer = class {
+    constructor() {
+      this.pos = 0;
+      __privateAdd(this, _helper, new Uint8Array(8));
+      __privateAdd(this, _helperView, new DataView(__privateGet(this, _helper).buffer));
+      /**
+       * Stores the position from the start of the file to where boxes elements have been written. This is used to
+       * rewrite/edit elements that were already added before, and to measure sizes of things.
+       */
+      this.offsets = /* @__PURE__ */ new WeakMap();
+    }
+    /** Sets the current position for future writes to a new one. */
+    seek(newPos) {
+      this.pos = newPos;
+    }
+    writeU32(value) {
+      __privateGet(this, _helperView).setUint32(0, value, false);
+      this.write(__privateGet(this, _helper).subarray(0, 4));
+    }
+    writeU64(value) {
+      __privateGet(this, _helperView).setUint32(0, Math.floor(value / 2 ** 32), false);
+      __privateGet(this, _helperView).setUint32(4, value, false);
+      this.write(__privateGet(this, _helper).subarray(0, 8));
+    }
+    writeAscii(text) {
+      for (let i = 0; i < text.length; i++) {
+        __privateGet(this, _helperView).setUint8(i % 8, text.charCodeAt(i));
+        if (i % 8 === 7)
+          this.write(__privateGet(this, _helper));
+      }
+      if (text.length % 8 !== 0) {
+        this.write(__privateGet(this, _helper).subarray(0, text.length % 8));
+      }
+    }
+    writeBox(box2) {
+      this.offsets.set(box2, this.pos);
+      if (box2.contents && !box2.children) {
+        this.writeBoxHeader(box2, box2.size ?? box2.contents.byteLength + 8);
+        this.write(box2.contents);
+      } else {
+        let startPos = this.pos;
+        this.writeBoxHeader(box2, 0);
+        if (box2.contents)
+          this.write(box2.contents);
+        if (box2.children) {
+          for (let child of box2.children)
+            if (child)
+              this.writeBox(child);
+        }
+        let endPos = this.pos;
+        let size = box2.size ?? endPos - startPos;
+        this.seek(startPos);
+        this.writeBoxHeader(box2, size);
+        this.seek(endPos);
+      }
+    }
+    writeBoxHeader(box2, size) {
+      this.writeU32(box2.largeSize ? 1 : size);
+      this.writeAscii(box2.type);
+      if (box2.largeSize)
+        this.writeU64(size);
+    }
+    measureBoxHeader(box2) {
+      return 8 + (box2.largeSize ? 8 : 0);
+    }
+    patchBox(box2) {
+      let endPos = this.pos;
+      this.seek(this.offsets.get(box2));
+      this.writeBox(box2);
+      this.seek(endPos);
+    }
+    measureBox(box2) {
+      if (box2.contents && !box2.children) {
+        let headerSize = this.measureBoxHeader(box2);
+        return headerSize + box2.contents.byteLength;
+      } else {
+        let result = this.measureBoxHeader(box2);
+        if (box2.contents)
+          result += box2.contents.byteLength;
+        if (box2.children) {
+          for (let child of box2.children)
+            if (child)
+              result += this.measureBox(child);
+        }
+        return result;
+      }
+    }
+  };
+  _helper = new WeakMap();
+  _helperView = new WeakMap();
+  var _target, _buffer, _bytes, _maxPos, _ensureSize, ensureSize_fn;
+  var ArrayBufferTargetWriter = class extends Writer {
+    constructor(target) {
+      super();
+      __privateAdd(this, _ensureSize);
+      __privateAdd(this, _target, void 0);
+      __privateAdd(this, _buffer, new ArrayBuffer(2 ** 16));
+      __privateAdd(this, _bytes, new Uint8Array(__privateGet(this, _buffer)));
+      __privateAdd(this, _maxPos, 0);
+      __privateSet(this, _target, target);
+    }
+    write(data) {
+      __privateMethod(this, _ensureSize, ensureSize_fn).call(this, this.pos + data.byteLength);
+      __privateGet(this, _bytes).set(data, this.pos);
+      this.pos += data.byteLength;
+      __privateSet(this, _maxPos, Math.max(__privateGet(this, _maxPos), this.pos));
+    }
+    finalize() {
+      __privateMethod(this, _ensureSize, ensureSize_fn).call(this, this.pos);
+      __privateGet(this, _target).buffer = __privateGet(this, _buffer).slice(0, Math.max(__privateGet(this, _maxPos), this.pos));
+    }
+  };
+  _target = new WeakMap();
+  _buffer = new WeakMap();
+  _bytes = new WeakMap();
+  _maxPos = new WeakMap();
+  _ensureSize = new WeakSet();
+  ensureSize_fn = function(size) {
+    let newLength = __privateGet(this, _buffer).byteLength;
+    while (newLength < size)
+      newLength *= 2;
+    if (newLength === __privateGet(this, _buffer).byteLength)
+      return;
+    let newBuffer = new ArrayBuffer(newLength);
+    let newBytes = new Uint8Array(newBuffer);
+    newBytes.set(__privateGet(this, _bytes), 0);
+    __privateSet(this, _buffer, newBuffer);
+    __privateSet(this, _bytes, newBytes);
+  };
+  var DEFAULT_CHUNK_SIZE = 2 ** 24;
+  var MAX_CHUNKS_AT_ONCE = 2;
+  var _target2, _sections, _chunked, _chunkSize, _chunks, _writeDataIntoChunks, writeDataIntoChunks_fn, _insertSectionIntoChunk, insertSectionIntoChunk_fn, _createChunk, createChunk_fn, _flushChunks, flushChunks_fn;
+  var StreamTargetWriter = class extends Writer {
+    constructor(target) {
+      super();
+      __privateAdd(this, _writeDataIntoChunks);
+      __privateAdd(this, _insertSectionIntoChunk);
+      __privateAdd(this, _createChunk);
+      __privateAdd(this, _flushChunks);
+      __privateAdd(this, _target2, void 0);
+      __privateAdd(this, _sections, []);
+      __privateAdd(this, _chunked, void 0);
+      __privateAdd(this, _chunkSize, void 0);
+      /**
+       * The data is divided up into fixed-size chunks, whose contents are first filled in RAM and then flushed out.
+       * A chunk is flushed if all of its contents have been written.
+       */
+      __privateAdd(this, _chunks, []);
+      __privateSet(this, _target2, target);
+      __privateSet(this, _chunked, target.options?.chunked ?? false);
+      __privateSet(this, _chunkSize, target.options?.chunkSize ?? DEFAULT_CHUNK_SIZE);
+    }
+    write(data) {
+      __privateGet(this, _sections).push({
+        data: data.slice(),
+        start: this.pos
+      });
+      this.pos += data.byteLength;
+    }
+    flush() {
+      if (__privateGet(this, _sections).length === 0)
+        return;
+      let chunks = [];
+      let sorted = [...__privateGet(this, _sections)].sort((a, b) => a.start - b.start);
+      chunks.push({
+        start: sorted[0].start,
+        size: sorted[0].data.byteLength
+      });
+      for (let i = 1; i < sorted.length; i++) {
+        let lastChunk = chunks[chunks.length - 1];
+        let section = sorted[i];
+        if (section.start <= lastChunk.start + lastChunk.size) {
+          lastChunk.size = Math.max(lastChunk.size, section.start + section.data.byteLength - lastChunk.start);
+        } else {
+          chunks.push({
+            start: section.start,
+            size: section.data.byteLength
+          });
+        }
+      }
+      for (let chunk of chunks) {
+        chunk.data = new Uint8Array(chunk.size);
+        for (let section of __privateGet(this, _sections)) {
+          if (chunk.start <= section.start && section.start < chunk.start + chunk.size) {
+            chunk.data.set(section.data, section.start - chunk.start);
+          }
+        }
+        if (__privateGet(this, _chunked)) {
+          __privateMethod(this, _writeDataIntoChunks, writeDataIntoChunks_fn).call(this, chunk.data, chunk.start);
+          __privateMethod(this, _flushChunks, flushChunks_fn).call(this);
+        } else {
+          __privateGet(this, _target2).options.onData?.(chunk.data, chunk.start);
+        }
+      }
+      __privateGet(this, _sections).length = 0;
+    }
+    finalize() {
+      if (__privateGet(this, _chunked)) {
+        __privateMethod(this, _flushChunks, flushChunks_fn).call(this, true);
+      }
+    }
+  };
+  _target2 = new WeakMap();
+  _sections = new WeakMap();
+  _chunked = new WeakMap();
+  _chunkSize = new WeakMap();
+  _chunks = new WeakMap();
+  _writeDataIntoChunks = new WeakSet();
+  writeDataIntoChunks_fn = function(data, position) {
+    let chunkIndex = __privateGet(this, _chunks).findIndex((x) => x.start <= position && position < x.start + __privateGet(this, _chunkSize));
+    if (chunkIndex === -1)
+      chunkIndex = __privateMethod(this, _createChunk, createChunk_fn).call(this, position);
+    let chunk = __privateGet(this, _chunks)[chunkIndex];
+    let relativePosition = position - chunk.start;
+    let toWrite = data.subarray(0, Math.min(__privateGet(this, _chunkSize) - relativePosition, data.byteLength));
+    chunk.data.set(toWrite, relativePosition);
+    let section = {
+      start: relativePosition,
+      end: relativePosition + toWrite.byteLength
+    };
+    __privateMethod(this, _insertSectionIntoChunk, insertSectionIntoChunk_fn).call(this, chunk, section);
+    if (chunk.written[0].start === 0 && chunk.written[0].end === __privateGet(this, _chunkSize)) {
+      chunk.shouldFlush = true;
+    }
+    if (__privateGet(this, _chunks).length > MAX_CHUNKS_AT_ONCE) {
+      for (let i = 0; i < __privateGet(this, _chunks).length - 1; i++) {
+        __privateGet(this, _chunks)[i].shouldFlush = true;
+      }
+      __privateMethod(this, _flushChunks, flushChunks_fn).call(this);
+    }
+    if (toWrite.byteLength < data.byteLength) {
+      __privateMethod(this, _writeDataIntoChunks, writeDataIntoChunks_fn).call(this, data.subarray(toWrite.byteLength), position + toWrite.byteLength);
+    }
+  };
+  _insertSectionIntoChunk = new WeakSet();
+  insertSectionIntoChunk_fn = function(chunk, section) {
+    let low = 0;
+    let high = chunk.written.length - 1;
+    let index = -1;
+    while (low <= high) {
+      let mid = Math.floor(low + (high - low + 1) / 2);
+      if (chunk.written[mid].start <= section.start) {
+        low = mid + 1;
+        index = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    chunk.written.splice(index + 1, 0, section);
+    if (index === -1 || chunk.written[index].end < section.start)
+      index++;
+    while (index < chunk.written.length - 1 && chunk.written[index].end >= chunk.written[index + 1].start) {
+      chunk.written[index].end = Math.max(chunk.written[index].end, chunk.written[index + 1].end);
+      chunk.written.splice(index + 1, 1);
+    }
+  };
+  _createChunk = new WeakSet();
+  createChunk_fn = function(includesPosition) {
+    let start = Math.floor(includesPosition / __privateGet(this, _chunkSize)) * __privateGet(this, _chunkSize);
+    let chunk = {
+      start,
+      data: new Uint8Array(__privateGet(this, _chunkSize)),
+      written: [],
+      shouldFlush: false
+    };
+    __privateGet(this, _chunks).push(chunk);
+    __privateGet(this, _chunks).sort((a, b) => a.start - b.start);
+    return __privateGet(this, _chunks).indexOf(chunk);
+  };
+  _flushChunks = new WeakSet();
+  flushChunks_fn = function(force = false) {
+    for (let i = 0; i < __privateGet(this, _chunks).length; i++) {
+      let chunk = __privateGet(this, _chunks)[i];
+      if (!chunk.shouldFlush && !force)
+        continue;
+      for (let section of chunk.written) {
+        __privateGet(this, _target2).options.onData?.(
+          chunk.data.subarray(section.start, section.end),
+          chunk.start + section.start
+        );
+      }
+      __privateGet(this, _chunks).splice(i--, 1);
+    }
+  };
+  var FileSystemWritableFileStreamTargetWriter = class extends StreamTargetWriter {
+    constructor(target) {
+      super(new StreamTarget({
+        onData: (data, position) => target.stream.write({
+          type: "write",
+          data,
+          position
+        }),
+        chunked: true,
+        chunkSize: target.options?.chunkSize
+      }));
+    }
+  };
+
+  // src/muxer.ts
+  var GLOBAL_TIMESCALE = 1e3;
+  var SUPPORTED_VIDEO_CODECS = ["avc", "hevc", "vp9", "av1"];
+  var SUPPORTED_AUDIO_CODECS = ["aac", "opus"];
+  var TIMESTAMP_OFFSET = 2082844800;
+  var FIRST_TIMESTAMP_BEHAVIORS = ["strict", "offset", "cross-track-offset"];
+  var _options, _writer, _ftypSize, _mdat, _videoTrack, _audioTrack, _creationTime, _finalizedChunks, _nextFragmentNumber, _videoSampleQueue, _audioSampleQueue, _finalized, _validateOptions, validateOptions_fn, _writeHeader, writeHeader_fn, _computeMoovSizeUpperBound, computeMoovSizeUpperBound_fn, _prepareTracks, prepareTracks_fn, _generateMpeg4AudioSpecificConfig, generateMpeg4AudioSpecificConfig_fn, _createSampleForTrack, createSampleForTrack_fn, _addSampleToTrack, addSampleToTrack_fn, _validateTimestamp, validateTimestamp_fn, _finalizeCurrentChunk, finalizeCurrentChunk_fn, _finalizeFragment, finalizeFragment_fn, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn, _ensureNotFinalized, ensureNotFinalized_fn;
+  var Muxer = class {
+    constructor(options) {
+      __privateAdd(this, _validateOptions);
+      __privateAdd(this, _writeHeader);
+      __privateAdd(this, _computeMoovSizeUpperBound);
+      __privateAdd(this, _prepareTracks);
+      // https://wiki.multimedia.cx/index.php/MPEG-4_Audio
+      __privateAdd(this, _generateMpeg4AudioSpecificConfig);
+      __privateAdd(this, _createSampleForTrack);
+      __privateAdd(this, _addSampleToTrack);
+      __privateAdd(this, _validateTimestamp);
+      __privateAdd(this, _finalizeCurrentChunk);
+      __privateAdd(this, _finalizeFragment);
+      __privateAdd(this, _maybeFlushStreamingTargetWriter);
+      __privateAdd(this, _ensureNotFinalized);
+      __privateAdd(this, _options, void 0);
+      __privateAdd(this, _writer, void 0);
+      __privateAdd(this, _ftypSize, void 0);
+      __privateAdd(this, _mdat, void 0);
+      __privateAdd(this, _videoTrack, null);
+      __privateAdd(this, _audioTrack, null);
+      __privateAdd(this, _creationTime, Math.floor(Date.now() / 1e3) + TIMESTAMP_OFFSET);
+      __privateAdd(this, _finalizedChunks, []);
+      // Fields for fragmented MP4:
+      __privateAdd(this, _nextFragmentNumber, 1);
+      __privateAdd(this, _videoSampleQueue, []);
+      __privateAdd(this, _audioSampleQueue, []);
+      __privateAdd(this, _finalized, false);
+      __privateMethod(this, _validateOptions, validateOptions_fn).call(this, options);
+      options.video = deepClone(options.video);
+      options.audio = deepClone(options.audio);
+      options.fastStart = deepClone(options.fastStart);
+      this.target = options.target;
+      __privateSet(this, _options, {
+        firstTimestampBehavior: "strict",
+        ...options
+      });
+      if (options.target instanceof ArrayBufferTarget) {
+        __privateSet(this, _writer, new ArrayBufferTargetWriter(options.target));
+      } else if (options.target instanceof StreamTarget) {
+        __privateSet(this, _writer, new StreamTargetWriter(options.target));
+      } else if (options.target instanceof FileSystemWritableFileStreamTarget) {
+        __privateSet(this, _writer, new FileSystemWritableFileStreamTargetWriter(options.target));
+      } else {
+        throw new Error(`Invalid target: ${options.target}`);
+      }
+      __privateMethod(this, _prepareTracks, prepareTracks_fn).call(this);
+      __privateMethod(this, _writeHeader, writeHeader_fn).call(this);
+    }
+    addVideoChunk(sample, meta, timestamp, compositionTimeOffset) {
+      if (!(sample instanceof EncodedVideoChunk)) {
+        throw new TypeError("addVideoChunk's first argument (sample) must be of type EncodedVideoChunk.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addVideoChunk's second argument (meta), when provided, must be an object.");
+      }
+      if (timestamp !== void 0 && (!Number.isFinite(timestamp) || timestamp < 0)) {
+        throw new TypeError(
+          "addVideoChunk's third argument (timestamp), when provided, must be a non-negative real number."
+        );
+      }
+      if (compositionTimeOffset !== void 0 && !Number.isFinite(compositionTimeOffset)) {
+        throw new TypeError(
+          "addVideoChunk's fourth argument (compositionTimeOffset), when provided, must be a real number."
+        );
+      }
+      let data = new Uint8Array(sample.byteLength);
+      sample.copyTo(data);
+      this.addVideoChunkRaw(
+        data,
+        sample.type,
+        timestamp ?? sample.timestamp,
+        sample.duration,
+        meta,
+        compositionTimeOffset
+      );
+    }
+    addVideoChunkRaw(data, type, timestamp, duration, meta, compositionTimeOffset) {
+      if (!(data instanceof Uint8Array)) {
+        throw new TypeError("addVideoChunkRaw's first argument (data) must be an instance of Uint8Array.");
+      }
+      if (type !== "key" && type !== "delta") {
+        throw new TypeError("addVideoChunkRaw's second argument (type) must be either 'key' or 'delta'.");
+      }
+      if (!Number.isFinite(timestamp) || timestamp < 0) {
+        throw new TypeError("addVideoChunkRaw's third argument (timestamp) must be a non-negative real number.");
+      }
+      if (!Number.isFinite(duration) || duration < 0) {
+        throw new TypeError("addVideoChunkRaw's fourth argument (duration) must be a non-negative real number.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addVideoChunkRaw's fifth argument (meta), when provided, must be an object.");
+      }
+      if (compositionTimeOffset !== void 0 && !Number.isFinite(compositionTimeOffset)) {
+        throw new TypeError(
+          "addVideoChunkRaw's sixth argument (compositionTimeOffset), when provided, must be a real number."
+        );
+      }
+      __privateMethod(this, _ensureNotFinalized, ensureNotFinalized_fn).call(this);
+      if (!__privateGet(this, _options).video)
+        throw new Error("No video track declared.");
+      if (typeof __privateGet(this, _options).fastStart === "object" && __privateGet(this, _videoTrack).samples.length === __privateGet(this, _options).fastStart.expectedVideoChunks) {
+        throw new Error(`Cannot add more video chunks than specified in 'fastStart' (${__privateGet(this, _options).fastStart.expectedVideoChunks}).`);
+      }
+      let videoSample = __privateMethod(this, _createSampleForTrack, createSampleForTrack_fn).call(this, __privateGet(this, _videoTrack), data, type, timestamp, duration, meta, compositionTimeOffset);
+      if (__privateGet(this, _options).fastStart === "fragmented" && __privateGet(this, _audioTrack)) {
+        while (__privateGet(this, _audioSampleQueue).length > 0 && __privateGet(this, _audioSampleQueue)[0].decodeTimestamp <= videoSample.decodeTimestamp) {
+          let audioSample = __privateGet(this, _audioSampleQueue).shift();
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        }
+        if (videoSample.decodeTimestamp <= __privateGet(this, _audioTrack).lastDecodeTimestamp) {
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        } else {
+          __privateGet(this, _videoSampleQueue).push(videoSample);
+        }
+      } else {
+        __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+      }
+    }
+    addAudioChunk(sample, meta, timestamp) {
+      if (!(sample instanceof EncodedAudioChunk)) {
+        throw new TypeError("addAudioChunk's first argument (sample) must be of type EncodedAudioChunk.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addAudioChunk's second argument (meta), when provided, must be an object.");
+      }
+      if (timestamp !== void 0 && (!Number.isFinite(timestamp) || timestamp < 0)) {
+        throw new TypeError(
+          "addAudioChunk's third argument (timestamp), when provided, must be a non-negative real number."
+        );
+      }
+      let data = new Uint8Array(sample.byteLength);
+      sample.copyTo(data);
+      this.addAudioChunkRaw(data, sample.type, timestamp ?? sample.timestamp, sample.duration, meta);
+    }
+    addAudioChunkRaw(data, type, timestamp, duration, meta) {
+      if (!(data instanceof Uint8Array)) {
+        throw new TypeError("addAudioChunkRaw's first argument (data) must be an instance of Uint8Array.");
+      }
+      if (type !== "key" && type !== "delta") {
+        throw new TypeError("addAudioChunkRaw's second argument (type) must be either 'key' or 'delta'.");
+      }
+      if (!Number.isFinite(timestamp) || timestamp < 0) {
+        throw new TypeError("addAudioChunkRaw's third argument (timestamp) must be a non-negative real number.");
+      }
+      if (!Number.isFinite(duration) || duration < 0) {
+        throw new TypeError("addAudioChunkRaw's fourth argument (duration) must be a non-negative real number.");
+      }
+      if (meta && typeof meta !== "object") {
+        throw new TypeError("addAudioChunkRaw's fifth argument (meta), when provided, must be an object.");
+      }
+      __privateMethod(this, _ensureNotFinalized, ensureNotFinalized_fn).call(this);
+      if (!__privateGet(this, _options).audio)
+        throw new Error("No audio track declared.");
+      if (typeof __privateGet(this, _options).fastStart === "object" && __privateGet(this, _audioTrack).samples.length === __privateGet(this, _options).fastStart.expectedAudioChunks) {
+        throw new Error(`Cannot add more audio chunks than specified in 'fastStart' (${__privateGet(this, _options).fastStart.expectedAudioChunks}).`);
+      }
+      let audioSample = __privateMethod(this, _createSampleForTrack, createSampleForTrack_fn).call(this, __privateGet(this, _audioTrack), data, type, timestamp, duration, meta);
+      if (__privateGet(this, _options).fastStart === "fragmented" && __privateGet(this, _videoTrack)) {
+        while (__privateGet(this, _videoSampleQueue).length > 0 && __privateGet(this, _videoSampleQueue)[0].decodeTimestamp <= audioSample.decodeTimestamp) {
+          let videoSample = __privateGet(this, _videoSampleQueue).shift();
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        }
+        if (audioSample.decodeTimestamp <= __privateGet(this, _videoTrack).lastDecodeTimestamp) {
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        } else {
+          __privateGet(this, _audioSampleQueue).push(audioSample);
+        }
+      } else {
+        __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+      }
+    }
+    /** Finalizes the file, making it ready for use. Must be called after all video and audio chunks have been added. */
+    finalize() {
+      if (__privateGet(this, _finalized)) {
+        throw new Error("Cannot finalize a muxer more than once.");
+      }
+      if (__privateGet(this, _options).fastStart === "fragmented") {
+        for (let videoSample of __privateGet(this, _videoSampleQueue))
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _videoTrack), videoSample);
+        for (let audioSample of __privateGet(this, _audioSampleQueue))
+          __privateMethod(this, _addSampleToTrack, addSampleToTrack_fn).call(this, __privateGet(this, _audioTrack), audioSample);
+        __privateMethod(this, _finalizeFragment, finalizeFragment_fn).call(this, false);
+      } else {
+        if (__privateGet(this, _videoTrack))
+          __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, __privateGet(this, _videoTrack));
+        if (__privateGet(this, _audioTrack))
+          __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, __privateGet(this, _audioTrack));
+      }
+      let tracks = [__privateGet(this, _videoTrack), __privateGet(this, _audioTrack)].filter(Boolean);
+      if (__privateGet(this, _options).fastStart === "in-memory") {
+        let mdatSize;
+        for (let i = 0; i < 2; i++) {
+          let movieBox2 = moov(tracks, __privateGet(this, _creationTime));
+          let movieBoxSize = __privateGet(this, _writer).measureBox(movieBox2);
+          mdatSize = __privateGet(this, _writer).measureBox(__privateGet(this, _mdat));
+          let currentChunkPos = __privateGet(this, _writer).pos + movieBoxSize + mdatSize;
+          for (let chunk of __privateGet(this, _finalizedChunks)) {
+            chunk.offset = currentChunkPos;
+            for (let { data } of chunk.samples) {
+              currentChunkPos += data.byteLength;
+              mdatSize += data.byteLength;
+            }
+          }
+          if (currentChunkPos < 2 ** 32)
+            break;
+          if (mdatSize >= 2 ** 32)
+            __privateGet(this, _mdat).largeSize = true;
+        }
+        let movieBox = moov(tracks, __privateGet(this, _creationTime));
+        __privateGet(this, _writer).writeBox(movieBox);
+        __privateGet(this, _mdat).size = mdatSize;
+        __privateGet(this, _writer).writeBox(__privateGet(this, _mdat));
+        for (let chunk of __privateGet(this, _finalizedChunks)) {
+          for (let sample of chunk.samples) {
+            __privateGet(this, _writer).write(sample.data);
+            sample.data = null;
+          }
+        }
+      } else if (__privateGet(this, _options).fastStart === "fragmented") {
+        let startPos = __privateGet(this, _writer).pos;
+        let mfraBox = mfra(tracks);
+        __privateGet(this, _writer).writeBox(mfraBox);
+        let mfraBoxSize = __privateGet(this, _writer).pos - startPos;
+        __privateGet(this, _writer).seek(__privateGet(this, _writer).pos - 4);
+        __privateGet(this, _writer).writeU32(mfraBoxSize);
+      } else {
+        let mdatPos = __privateGet(this, _writer).offsets.get(__privateGet(this, _mdat));
+        let mdatSize = __privateGet(this, _writer).pos - mdatPos;
+        __privateGet(this, _mdat).size = mdatSize;
+        __privateGet(this, _mdat).largeSize = mdatSize >= 2 ** 32;
+        __privateGet(this, _writer).patchBox(__privateGet(this, _mdat));
+        let movieBox = moov(tracks, __privateGet(this, _creationTime));
+        if (typeof __privateGet(this, _options).fastStart === "object") {
+          __privateGet(this, _writer).seek(__privateGet(this, _ftypSize));
+          __privateGet(this, _writer).writeBox(movieBox);
+          let remainingBytes = mdatPos - __privateGet(this, _writer).pos;
+          __privateGet(this, _writer).writeBox(free(remainingBytes));
+        } else {
+          __privateGet(this, _writer).writeBox(movieBox);
+        }
+      }
+      __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+      __privateGet(this, _writer).finalize();
+      __privateSet(this, _finalized, true);
+    }
+  };
+  _options = new WeakMap();
+  _writer = new WeakMap();
+  _ftypSize = new WeakMap();
+  _mdat = new WeakMap();
+  _videoTrack = new WeakMap();
+  _audioTrack = new WeakMap();
+  _creationTime = new WeakMap();
+  _finalizedChunks = new WeakMap();
+  _nextFragmentNumber = new WeakMap();
+  _videoSampleQueue = new WeakMap();
+  _audioSampleQueue = new WeakMap();
+  _finalized = new WeakMap();
+  _validateOptions = new WeakSet();
+  validateOptions_fn = function(options) {
+    if (typeof options !== "object") {
+      throw new TypeError("The muxer requires an options object to be passed to its constructor.");
+    }
+    if (!(options.target instanceof Target)) {
+      throw new TypeError("The target must be provided and an instance of Target.");
+    }
+    if (options.video) {
+      if (!SUPPORTED_VIDEO_CODECS.includes(options.video.codec)) {
+        throw new TypeError(`Unsupported video codec: ${options.video.codec}`);
+      }
+      if (!Number.isInteger(options.video.width) || options.video.width <= 0) {
+        throw new TypeError(`Invalid video width: ${options.video.width}. Must be a positive integer.`);
+      }
+      if (!Number.isInteger(options.video.height) || options.video.height <= 0) {
+        throw new TypeError(`Invalid video height: ${options.video.height}. Must be a positive integer.`);
+      }
+      const videoRotation = options.video.rotation;
+      if (typeof videoRotation === "number" && ![0, 90, 180, 270].includes(videoRotation)) {
+        throw new TypeError(`Invalid video rotation: ${videoRotation}. Has to be 0, 90, 180 or 270.`);
+      } else if (Array.isArray(videoRotation) && (videoRotation.length !== 9 || videoRotation.some((value) => typeof value !== "number"))) {
+        throw new TypeError(`Invalid video transformation matrix: ${videoRotation.join()}`);
+      }
+      if (options.video.frameRate !== void 0 && (!Number.isInteger(options.video.frameRate) || options.video.frameRate <= 0)) {
+        throw new TypeError(
+          `Invalid video frame rate: ${options.video.frameRate}. Must be a positive integer.`
+        );
+      }
+    }
+    if (options.audio) {
+      if (!SUPPORTED_AUDIO_CODECS.includes(options.audio.codec)) {
+        throw new TypeError(`Unsupported audio codec: ${options.audio.codec}`);
+      }
+      if (!Number.isInteger(options.audio.numberOfChannels) || options.audio.numberOfChannels <= 0) {
+        throw new TypeError(
+          `Invalid number of audio channels: ${options.audio.numberOfChannels}. Must be a positive integer.`
+        );
+      }
+      if (!Number.isInteger(options.audio.sampleRate) || options.audio.sampleRate <= 0) {
+        throw new TypeError(
+          `Invalid audio sample rate: ${options.audio.sampleRate}. Must be a positive integer.`
+        );
+      }
+    }
+    if (options.firstTimestampBehavior && !FIRST_TIMESTAMP_BEHAVIORS.includes(options.firstTimestampBehavior)) {
+      throw new TypeError(`Invalid first timestamp behavior: ${options.firstTimestampBehavior}`);
+    }
+    if (typeof options.fastStart === "object") {
+      if (options.video) {
+        if (options.fastStart.expectedVideoChunks === void 0) {
+          throw new TypeError(`'fastStart' is an object but is missing property 'expectedVideoChunks'.`);
+        } else if (!Number.isInteger(options.fastStart.expectedVideoChunks) || options.fastStart.expectedVideoChunks < 0) {
+          throw new TypeError(`'expectedVideoChunks' must be a non-negative integer.`);
+        }
+      }
+      if (options.audio) {
+        if (options.fastStart.expectedAudioChunks === void 0) {
+          throw new TypeError(`'fastStart' is an object but is missing property 'expectedAudioChunks'.`);
+        } else if (!Number.isInteger(options.fastStart.expectedAudioChunks) || options.fastStart.expectedAudioChunks < 0) {
+          throw new TypeError(`'expectedAudioChunks' must be a non-negative integer.`);
+        }
+      }
+    } else if (![false, "in-memory", "fragmented"].includes(options.fastStart)) {
+      throw new TypeError(`'fastStart' option must be false, 'in-memory', 'fragmented' or an object.`);
+    }
+    if (options.minFragmentDuration !== void 0 && (!Number.isFinite(options.minFragmentDuration) || options.minFragmentDuration < 0)) {
+      throw new TypeError(`'minFragmentDuration' must be a non-negative number.`);
+    }
+  };
+  _writeHeader = new WeakSet();
+  writeHeader_fn = function() {
+    __privateGet(this, _writer).writeBox(ftyp({
+      holdsAvc: __privateGet(this, _options).video?.codec === "avc",
+      fragmented: __privateGet(this, _options).fastStart === "fragmented"
+    }));
+    __privateSet(this, _ftypSize, __privateGet(this, _writer).pos);
+    if (__privateGet(this, _options).fastStart === "in-memory") {
+      __privateSet(this, _mdat, mdat(false));
+    } else if (__privateGet(this, _options).fastStart === "fragmented") {
+    } else {
+      if (typeof __privateGet(this, _options).fastStart === "object") {
+        let moovSizeUpperBound = __privateMethod(this, _computeMoovSizeUpperBound, computeMoovSizeUpperBound_fn).call(this);
+        __privateGet(this, _writer).seek(__privateGet(this, _writer).pos + moovSizeUpperBound);
+      }
+      __privateSet(this, _mdat, mdat(true));
+      __privateGet(this, _writer).writeBox(__privateGet(this, _mdat));
+    }
+    __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+  };
+  _computeMoovSizeUpperBound = new WeakSet();
+  computeMoovSizeUpperBound_fn = function() {
+    if (typeof __privateGet(this, _options).fastStart !== "object")
+      return;
+    let upperBound = 0;
+    let sampleCounts = [
+      __privateGet(this, _options).fastStart.expectedVideoChunks,
+      __privateGet(this, _options).fastStart.expectedAudioChunks
+    ];
+    for (let n of sampleCounts) {
+      if (!n)
+        continue;
+      upperBound += (4 + 4) * Math.ceil(2 / 3 * n);
+      upperBound += 4 * n;
+      upperBound += (4 + 4 + 4) * Math.ceil(2 / 3 * n);
+      upperBound += 4 * n;
+      upperBound += 8 * n;
+    }
+    upperBound += 4096;
+    return upperBound;
+  };
+  _prepareTracks = new WeakSet();
+  prepareTracks_fn = function() {
+    if (__privateGet(this, _options).video) {
+      __privateSet(this, _videoTrack, {
+        id: 1,
+        info: {
+          type: "video",
+          codec: __privateGet(this, _options).video.codec,
+          width: __privateGet(this, _options).video.width,
+          height: __privateGet(this, _options).video.height,
+          rotation: __privateGet(this, _options).video.rotation ?? 0,
+          decoderConfig: null
+        },
+        // The fallback contains many common frame rates as factors
+        timescale: __privateGet(this, _options).video.frameRate ?? 57600,
+        samples: [],
+        finalizedChunks: [],
+        currentChunk: null,
+        firstDecodeTimestamp: void 0,
+        lastDecodeTimestamp: -1,
+        timeToSampleTable: [],
+        compositionTimeOffsetTable: [],
+        lastTimescaleUnits: null,
+        lastSample: null,
+        compactlyCodedChunkTable: []
+      });
+    }
+    if (__privateGet(this, _options).audio) {
+      __privateSet(this, _audioTrack, {
+        id: __privateGet(this, _options).video ? 2 : 1,
+        info: {
+          type: "audio",
+          codec: __privateGet(this, _options).audio.codec,
+          numberOfChannels: __privateGet(this, _options).audio.numberOfChannels,
+          sampleRate: __privateGet(this, _options).audio.sampleRate,
+          decoderConfig: null
+        },
+        timescale: __privateGet(this, _options).audio.sampleRate,
+        samples: [],
+        finalizedChunks: [],
+        currentChunk: null,
+        firstDecodeTimestamp: void 0,
+        lastDecodeTimestamp: -1,
+        timeToSampleTable: [],
+        compositionTimeOffsetTable: [],
+        lastTimescaleUnits: null,
+        lastSample: null,
+        compactlyCodedChunkTable: []
+      });
+      if (__privateGet(this, _options).audio.codec === "aac") {
+        let guessedCodecPrivate = __privateMethod(this, _generateMpeg4AudioSpecificConfig, generateMpeg4AudioSpecificConfig_fn).call(
+          this,
+          2,
+          // Object type for AAC-LC, since it's the most common
+          __privateGet(this, _options).audio.sampleRate,
+          __privateGet(this, _options).audio.numberOfChannels
+        );
+        __privateGet(this, _audioTrack).info.decoderConfig = {
+          codec: __privateGet(this, _options).audio.codec,
+          description: guessedCodecPrivate,
+          numberOfChannels: __privateGet(this, _options).audio.numberOfChannels,
+          sampleRate: __privateGet(this, _options).audio.sampleRate
+        };
+      }
+    }
+  };
+  _generateMpeg4AudioSpecificConfig = new WeakSet();
+  generateMpeg4AudioSpecificConfig_fn = function(objectType, sampleRate, numberOfChannels) {
+    let frequencyIndices = [96e3, 88200, 64e3, 48e3, 44100, 32e3, 24e3, 22050, 16e3, 12e3, 11025, 8e3, 7350];
+    let frequencyIndex = frequencyIndices.indexOf(sampleRate);
+    let channelConfig = numberOfChannels;
+    let configBits = "";
+    configBits += objectType.toString(2).padStart(5, "0");
+    configBits += frequencyIndex.toString(2).padStart(4, "0");
+    if (frequencyIndex === 15)
+      configBits += sampleRate.toString(2).padStart(24, "0");
+    configBits += channelConfig.toString(2).padStart(4, "0");
+    let paddingLength = Math.ceil(configBits.length / 8) * 8;
+    configBits = configBits.padEnd(paddingLength, "0");
+    let configBytes = new Uint8Array(configBits.length / 8);
+    for (let i = 0; i < configBits.length; i += 8) {
+      configBytes[i / 8] = parseInt(configBits.slice(i, i + 8), 2);
+    }
+    return configBytes;
+  };
+  _createSampleForTrack = new WeakSet();
+  createSampleForTrack_fn = function(track, data, type, timestamp, duration, meta, compositionTimeOffset) {
+    let presentationTimestampInSeconds = timestamp / 1e6;
+    let decodeTimestampInSeconds = (timestamp - (compositionTimeOffset ?? 0)) / 1e6;
+    let durationInSeconds = duration / 1e6;
+    let adjusted = __privateMethod(this, _validateTimestamp, validateTimestamp_fn).call(this, presentationTimestampInSeconds, decodeTimestampInSeconds, track);
+    presentationTimestampInSeconds = adjusted.presentationTimestamp;
+    decodeTimestampInSeconds = adjusted.decodeTimestamp;
+    if (meta?.decoderConfig) {
+      if (track.info.decoderConfig === null) {
+        track.info.decoderConfig = meta.decoderConfig;
+      } else {
+        Object.assign(track.info.decoderConfig, meta.decoderConfig);
+      }
+    }
+    let sample = {
+      presentationTimestamp: presentationTimestampInSeconds,
+      decodeTimestamp: decodeTimestampInSeconds,
+      duration: durationInSeconds,
+      data,
+      size: data.byteLength,
+      type,
+      // Will be refined once the next sample comes in
+      timescaleUnitsToNextSample: intoTimescale(durationInSeconds, track.timescale)
+    };
+    return sample;
+  };
+  _addSampleToTrack = new WeakSet();
+  addSampleToTrack_fn = function(track, sample) {
+    if (__privateGet(this, _options).fastStart !== "fragmented") {
+      track.samples.push(sample);
+    }
+    const sampleCompositionTimeOffset = intoTimescale(sample.presentationTimestamp - sample.decodeTimestamp, track.timescale);
+    if (track.lastTimescaleUnits !== null) {
+      let timescaleUnits = intoTimescale(sample.decodeTimestamp, track.timescale, false);
+      let delta = Math.round(timescaleUnits - track.lastTimescaleUnits);
+      track.lastTimescaleUnits += delta;
+      track.lastSample.timescaleUnitsToNextSample = delta;
+      if (__privateGet(this, _options).fastStart !== "fragmented") {
+        let lastTableEntry = last(track.timeToSampleTable);
+        if (lastTableEntry.sampleCount === 1) {
+          lastTableEntry.sampleDelta = delta;
+          lastTableEntry.sampleCount++;
+        } else if (lastTableEntry.sampleDelta === delta) {
+          lastTableEntry.sampleCount++;
+        } else {
+          lastTableEntry.sampleCount--;
+          track.timeToSampleTable.push({
+            sampleCount: 2,
+            sampleDelta: delta
+          });
+        }
+        const lastCompositionTimeOffsetTableEntry = last(track.compositionTimeOffsetTable);
+        if (lastCompositionTimeOffsetTableEntry.sampleCompositionTimeOffset === sampleCompositionTimeOffset) {
+          lastCompositionTimeOffsetTableEntry.sampleCount++;
+        } else {
+          track.compositionTimeOffsetTable.push({
+            sampleCount: 1,
+            sampleCompositionTimeOffset
+          });
+        }
+      }
+    } else {
+      track.lastTimescaleUnits = 0;
+      if (__privateGet(this, _options).fastStart !== "fragmented") {
+        track.timeToSampleTable.push({
+          sampleCount: 1,
+          sampleDelta: intoTimescale(sample.duration, track.timescale)
+        });
+        track.compositionTimeOffsetTable.push({
+          sampleCount: 1,
+          sampleCompositionTimeOffset
+        });
+      }
+    }
+    track.lastSample = sample;
+    let beginNewChunk = false;
+    if (!track.currentChunk) {
+      beginNewChunk = true;
+    } else {
+      let currentChunkDuration = sample.presentationTimestamp - track.currentChunk.startTimestamp;
+      if (__privateGet(this, _options).fastStart === "fragmented") {
+        let mostImportantTrack = __privateGet(this, _videoTrack) ?? __privateGet(this, _audioTrack);
+        const chunkDuration = __privateGet(this, _options).minFragmentDuration ?? 1;
+        if (track === mostImportantTrack && sample.type === "key" && currentChunkDuration >= chunkDuration) {
+          beginNewChunk = true;
+          __privateMethod(this, _finalizeFragment, finalizeFragment_fn).call(this);
+        }
+      } else {
+        beginNewChunk = currentChunkDuration >= 0.5;
+      }
+    }
+    if (beginNewChunk) {
+      if (track.currentChunk) {
+        __privateMethod(this, _finalizeCurrentChunk, finalizeCurrentChunk_fn).call(this, track);
+      }
+      track.currentChunk = {
+        startTimestamp: sample.presentationTimestamp,
+        samples: []
+      };
+    }
+    track.currentChunk.samples.push(sample);
+  };
+  _validateTimestamp = new WeakSet();
+  validateTimestamp_fn = function(presentationTimestamp, decodeTimestamp, track) {
+    const strictTimestampBehavior = __privateGet(this, _options).firstTimestampBehavior === "strict";
+    const noLastDecodeTimestamp = track.lastDecodeTimestamp === -1;
+    const timestampNonZero = decodeTimestamp !== 0;
+    if (strictTimestampBehavior && noLastDecodeTimestamp && timestampNonZero) {
+      throw new Error(
+        `The first chunk for your media track must have a timestamp of 0 (received DTS=${decodeTimestamp}).Non-zero first timestamps are often caused by directly piping frames or audio data from a MediaStreamTrack into the encoder. Their timestamps are typically relative to the age of thedocument, which is probably what you want.
+
+If you want to offset all timestamps of a track such that the first one is zero, set firstTimestampBehavior: 'offset' in the options.
+`
+      );
+    } else if (__privateGet(this, _options).firstTimestampBehavior === "offset" || __privateGet(this, _options).firstTimestampBehavior === "cross-track-offset") {
+      if (track.firstDecodeTimestamp === void 0) {
+        track.firstDecodeTimestamp = decodeTimestamp;
+      }
+      let baseDecodeTimestamp;
+      if (__privateGet(this, _options).firstTimestampBehavior === "offset") {
+        baseDecodeTimestamp = track.firstDecodeTimestamp;
+      } else {
+        baseDecodeTimestamp = Math.min(
+          __privateGet(this, _videoTrack)?.firstDecodeTimestamp ?? Infinity,
+          __privateGet(this, _audioTrack)?.firstDecodeTimestamp ?? Infinity
+        );
+      }
+      decodeTimestamp -= baseDecodeTimestamp;
+      presentationTimestamp -= baseDecodeTimestamp;
+    }
+    if (decodeTimestamp < track.lastDecodeTimestamp) {
+      throw new Error(
+        `Timestamps must be monotonically increasing (DTS went from ${track.lastDecodeTimestamp * 1e6} to ${decodeTimestamp * 1e6}).`
+      );
+    }
+    track.lastDecodeTimestamp = decodeTimestamp;
+    return { presentationTimestamp, decodeTimestamp };
+  };
+  _finalizeCurrentChunk = new WeakSet();
+  finalizeCurrentChunk_fn = function(track) {
+    if (__privateGet(this, _options).fastStart === "fragmented") {
+      throw new Error("Can't finalize individual chunks if 'fastStart' is set to 'fragmented'.");
+    }
+    if (!track.currentChunk)
+      return;
+    track.finalizedChunks.push(track.currentChunk);
+    __privateGet(this, _finalizedChunks).push(track.currentChunk);
+    if (track.compactlyCodedChunkTable.length === 0 || last(track.compactlyCodedChunkTable).samplesPerChunk !== track.currentChunk.samples.length) {
+      track.compactlyCodedChunkTable.push({
+        firstChunk: track.finalizedChunks.length,
+        // 1-indexed
+        samplesPerChunk: track.currentChunk.samples.length
+      });
+    }
+    if (__privateGet(this, _options).fastStart === "in-memory") {
+      track.currentChunk.offset = 0;
+      return;
+    }
+    track.currentChunk.offset = __privateGet(this, _writer).pos;
+    for (let sample of track.currentChunk.samples) {
+      __privateGet(this, _writer).write(sample.data);
+      sample.data = null;
+    }
+    __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+  };
+  _finalizeFragment = new WeakSet();
+  finalizeFragment_fn = function(flushStreamingWriter = true) {
+    if (__privateGet(this, _options).fastStart !== "fragmented") {
+      throw new Error("Can't finalize a fragment unless 'fastStart' is set to 'fragmented'.");
+    }
+    let tracks = [__privateGet(this, _videoTrack), __privateGet(this, _audioTrack)].filter((track) => track && track.currentChunk);
+    if (tracks.length === 0)
+      return;
+    let fragmentNumber = __privateWrapper(this, _nextFragmentNumber)._++;
+    if (fragmentNumber === 1) {
+      let movieBox = moov(tracks, __privateGet(this, _creationTime), true);
+      __privateGet(this, _writer).writeBox(movieBox);
+    }
+    let moofOffset = __privateGet(this, _writer).pos;
+    let moofBox = moof(fragmentNumber, tracks);
+    __privateGet(this, _writer).writeBox(moofBox);
+    {
+      let mdatBox = mdat(false);
+      let totalTrackSampleSize = 0;
+      for (let track of tracks) {
+        for (let sample of track.currentChunk.samples) {
+          totalTrackSampleSize += sample.size;
+        }
+      }
+      let mdatSize = __privateGet(this, _writer).measureBox(mdatBox) + totalTrackSampleSize;
+      if (mdatSize >= 2 ** 32) {
+        mdatBox.largeSize = true;
+        mdatSize = __privateGet(this, _writer).measureBox(mdatBox) + totalTrackSampleSize;
+      }
+      mdatBox.size = mdatSize;
+      __privateGet(this, _writer).writeBox(mdatBox);
+    }
+    for (let track of tracks) {
+      track.currentChunk.offset = __privateGet(this, _writer).pos;
+      track.currentChunk.moofOffset = moofOffset;
+      for (let sample of track.currentChunk.samples) {
+        __privateGet(this, _writer).write(sample.data);
+        sample.data = null;
+      }
+    }
+    let endPos = __privateGet(this, _writer).pos;
+    __privateGet(this, _writer).seek(__privateGet(this, _writer).offsets.get(moofBox));
+    let newMoofBox = moof(fragmentNumber, tracks);
+    __privateGet(this, _writer).writeBox(newMoofBox);
+    __privateGet(this, _writer).seek(endPos);
+    for (let track of tracks) {
+      track.finalizedChunks.push(track.currentChunk);
+      __privateGet(this, _finalizedChunks).push(track.currentChunk);
+      track.currentChunk = null;
+    }
+    if (flushStreamingWriter) {
+      __privateMethod(this, _maybeFlushStreamingTargetWriter, maybeFlushStreamingTargetWriter_fn).call(this);
+    }
+  };
+  _maybeFlushStreamingTargetWriter = new WeakSet();
+  maybeFlushStreamingTargetWriter_fn = function() {
+    if (__privateGet(this, _writer) instanceof StreamTargetWriter) {
+      __privateGet(this, _writer).flush();
+    }
+  };
+  _ensureNotFinalized = new WeakSet();
+  ensureNotFinalized_fn = function() {
+    if (__privateGet(this, _finalized)) {
+      throw new Error("Cannot add new video or audio chunks after the file has been finalized.");
+    }
+  };
+  return __toCommonJS(src_exports);
+})();
+if (typeof module === "object" && typeof module.exports === "object") Object.assign(module.exports, Mp4Muxer)
+</script>
+<script>
+const DATA={"days":[{"d":"2026-10-02","legs":[{"m":"motor","km":1.152,"p":[[-6.94317,110.05195],[-6.94317,110.05195],[-6.93709,110.04349]]},{"m":"motor","km":5.101,"p":[[-6.93708,110.04343],[-6.93441,110.05054],[-6.94558,110.05045],[-6.97127,110.05929],[-6.97127,110.05929]]},{"m":"motor","km":3.024,"p":[[-6.97138,110.06007],[-6.94597,110.05029]]}]},{"d":"2026-10-03","legs":[{"m":"motor","km":14.627,"p":[[-6.94561,110.05043],[-6.94561,110.05043],[-6.96193,110.18192]]},{"m":"motor","km":15.218,"p":[[-6.96193,110.18193],[-6.96608,110.16753],[-6.96641,110.14208],[-6.96318,110.12581],[-6.95479,110.11459],[-6.95466,110.08208],[-6.94812,110.0519],[-6.9456,110.05046]]},{"m":"motor","km":0.318,"p":[[-6.94562,110.05046],[-6.94317,110.05195]]},{"m":"motor","km":1.899,"p":[[-6.94313,110.052],[-6.94313,110.052],[-6.93411,110.0509],[-6.93705,110.04344],[-6.93705,110.04344]]},{"m":"motor","km":0.734,"p":[[-6.93748,110.04352],[-6.93748,110.04352],[-6.93432,110.04936]]},{"m":"motor","km":1.282,"p":[[-6.93415,110.05013],[-6.93415,110.05013],[-6.9456,110.05148],[-6.9456,110.05148]]},{"m":"motor","km":0.463,"p":[[-6.9456,110.05057],[-6.94909,110.05287],[-6.94909,110.05287]]},{"m":"mobil","km":52.745,"p":[[-6.94902,110.05405],[-6.94902,110.05405],[-6.95107,110.05507],[-6.9674,110.05545],[-6.95498,110.09092],[-6.93188,110.14284],[-6.92491,110.1519],[-6.92139,110.1861],[-6.92206,110.20581],[-6.94138,110.21777],[-6.94922,110.23837],[-6.94492,110.26132],[-6.97047,110.29046],[-6.98019,110.33407],[-6.98571,110.34123],[-6.98853,110.3687],[-7.03152,110.41716],[-7.06197,110.41448],[-7.07602,110.41149]]}]},{"d":"2026-10-04","legs":[{"m":"mobil","km":72.504,"p":[[-7.07602,110.41147],[-7.58309,110.82477],[-7.58345,110.82317],[-7.58309,110.82477]]},{"m":"jalan","km":0.669,"p":[[-7.58421,110.82931],[-7.58421,110.82931],[-7.58438,110.82826],[-7.58373,110.82633],[-7.5833,110.82447],[-7.58414,110.82382]]},{"m":"mobil","km":68.48,"p":[[-7.5833,110.82348],[-7.15046,110.38174],[-7.15046,110.38174]]},{"m":"mobil","km":43.074,"p":[[-7.15045,110.38174],[-7.15045,110.38174],[-6.94562,110.05044],[-6.94562,110.05044]]}]},{"d":"2026-10-05","legs":[{"m":"mobil","km":4.611,"p":[[-6.94557,110.05044],[-6.94557,110.05044],[-6.955,110.09112],[-6.95314,110.09956],[-6.96185,110.18172],[-6.955,110.09112]]},{"m":"motor","km":4.659,"p":[[-6.96194,110.18192],[-6.96511,110.15477],[-6.96985,110.14071]]},{"m":"motor","km":10.844,"p":[[-6.97019,110.14051],[-6.95966,110.11956],[-6.95272,110.10216],[-6.95444,110.0816],[-6.94898,110.07896],[-6.94906,110.05825],[-6.94555,110.05043]]},{"m":"motor","km":5.503,"p":[[-6.9456,110.05148],[-6.9456,110.05148],[-6.96133,110.09875],[-6.96133,110.09875]]},{"m":"motor","km":2.052,"p":[[-6.95995,110.09854],[-6.95995,110.09854],[-6.96405,110.0804],[-6.96405,110.0804]]},{"m":"motor","km":1.429,"p":[[-6.96403,110.08052],[-6.96403,110.08052],[-6.96855,110.07549],[-6.96277,110.07349],[-6.96277,110.07349]]},{"m":"mobil","km":4.262,"p":[[-6.96276,110.07351],[-6.95212,110.07693],[-6.94577,110.05032],[-6.94577,110.05032]]}]},{"d":"2026-10-06","legs":[{"m":"motor","km":35.81,"p":[[-6.94564,110.05043],[-6.95118,110.06222],[-6.95166,110.0768],[-6.95461,110.08065],[-6.953,110.1003],[-6.93798,110.12725],[-6.93126,110.18379],[-6.9871,110.35931],[-6.9871,110.35931]]},{"m":"motor","km":2.542,"p":[[-6.98724,110.35962],[-6.98724,110.35962],[-6.9937,110.35156],[-7.00046,110.34723],[-7.00093,110.35138],[-7.00093,110.35138]]},{"m":"motor","km":1.253,"p":[[-7.00101,110.35137],[-7.00101,110.35137],[-6.99636,110.34745],[-6.99252,110.35099],[-6.99252,110.35099]]},{"m":"motor","km":27.92,"p":[[-6.99298,110.35139],[-6.95293,110.10167],[-6.95293,110.10167]]},{"m":"motor","km":0.853,"p":[[-6.95307,110.10195],[-6.95996,110.09853]]},{"m":"motor","km":5.518,"p":[[-6.95988,110.09832],[-6.94567,110.05041],[-6.94567,110.05041]]}]},{"d":"2026-10-07","legs":[{"m":"mobil","km":13.358,"p":[[-6.95121,110.06152],[-6.95121,110.06152],[-6.96193,110.18192]]},{"m":"motor","km":15.297,"p":[[-6.96186,110.18186],[-6.96679,110.16298],[-6.96365,110.14983],[-6.96632,110.14042],[-6.95219,110.10801],[-6.95342,110.0783],[-6.94982,110.0545],[-6.9456,110.05041]]},{"m":"motor","km":5.618,"p":[[-6.94553,110.05041],[-6.94553,110.05041],[-6.96133,110.09875]]},{"m":"motor","km":3.005,"p":[[-6.95995,110.09853],[-6.95995,110.09853],[-6.96403,110.08033],[-6.96602,110.07904],[-6.96287,110.07373]]},{"m":"motor","km":3.72,"p":[[-6.96275,110.0735],[-6.96275,110.0735],[-6.95573,110.07465],[-6.9478,110.05302],[-6.94558,110.05038]]}]},{"d":"2026-10-08","legs":[{"m":"motor","km":38.894,"p":[[-6.94557,110.05045],[-6.95459,110.0693],[-6.95044,110.07021],[-6.95469,110.08209],[-6.95289,110.10167],[-6.93092,110.14301],[-6.92306,110.17909],[-6.92122,110.19287],[-6.94754,110.22893],[-6.94986,110.23804],[-6.93798,110.24682],[-6.9488,110.26784],[-6.96855,110.28676],[-6.9756,110.3224],[-6.97957,110.33298],[-6.9829,110.35307],[-6.98721,110.35962]]},{"m":"motor","km":1.152,"p":[[-6.98722,110.35974],[-6.98586,110.3494],[-6.99351,110.34653],[-6.98586,110.3494]]},{"m":"mobil","km":1.614,"p":[[-6.9935,110.34653],[-6.99224,110.35258],[-6.98747,110.35947]]},{"m":"motor","km":38.453,"p":[[-6.98705,110.3597],[-6.98705,110.3597],[-6.98507,110.33816],[-6.98075,110.33456],[-6.97168,110.29377],[-6.96891,110.28017],[-6.94855,110.2674],[-6.93789,110.24678],[-6.9504,110.23392],[-6.93552,110.20272],[-6.9319,110.18778],[-6.93315,110.17182],[-6.92316,110.14928],[-6.95116,110.10525],[-6.95139,110.06409],[-6.94764,110.053],[-6.94558,110.05044]]},{"m":"motor","km":2.117,"p":[[-6.94562,110.05052],[-6.94562,110.05052],[-6.93417,110.05042],[-6.93737,110.0435],[-6.93737,110.0435]]},{"m":"motor","km":1.386,"p":[[-6.93705,110.04347],[-6.9452,110.0526],[-6.9452,110.0526]]}]},{"d":"2026-10-09","legs":[{"m":"motor","km":15.396,"p":[[-6.94566,110.05042],[-6.95148,110.0642],[-6.95344,110.11433],[-6.96297,110.11873],[-6.96331,110.14896],[-6.96183,110.18178],[-6.96183,110.18178]]},{"m":"motor","km":15.184,"p":[[-6.96202,110.18163],[-6.96202,110.18163],[-6.96329,110.14891],[-6.96626,110.14296],[-6.96489,110.12779],[-6.95464,110.11396],[-6.95435,110.09318],[-6.97601,110.07261],[-6.99039,110.07385],[-6.99039,110.07385]]},{"m":"motor","km":5.94,"p":[[-6.9914,110.0735],[-6.9759,110.0705],[-6.96721,110.0589],[-6.94559,110.05047],[-6.94559,110.05047]]},{"m":"motor","km":4.516,"p":[[-6.94554,110.05043],[-6.96309,110.05517],[-6.97328,110.0723],[-6.9759,110.07243],[-6.9759,110.07243]]},{"m":"motor","km":1.782,"p":[[-6.97584,110.0731],[-6.98042,110.07001],[-6.99023,110.07381],[-6.99023,110.07381]]},{"m":"motor","km":6.272,"p":[[-6.99138,110.07352],[-6.98229,110.07066],[-6.97279,110.07089],[-6.97116,110.06335],[-6.9693,110.06132],[-6.96466,110.05666],[-6.94555,110.05043],[-6.94555,110.05043]]}]},{"d":"2026-10-10","legs":[{"m":"motor","km":14.709,"p":[[-6.94562,110.05036],[-6.96359,110.14932],[-6.96193,110.18194]]},{"m":"motor","km":15.114,"p":[[-6.96189,110.18196],[-6.96189,110.18196],[-6.966,110.15972],[-6.96179,110.14475],[-6.96492,110.1278],[-6.95635,110.11574],[-6.9508,110.07227],[-6.94557,110.05044],[-6.94557,110.05044]]},{"m":"motor","km":0.637,"p":[[-6.94572,110.05024],[-6.94302,110.04515],[-6.94317,110.05195],[-6.94908,110.05284],[-6.9634,110.05562],[-6.97583,110.07314],[-6.94302,110.04515]]},{"m":"motor","km":0.772,"p":[[-6.97581,110.07319],[-6.98256,110.07158],[-6.98654,110.07272],[-6.98256,110.07158]]},{"m":"motor","km":2.105,"p":[[-6.99135,110.0735],[-6.99135,110.0735],[-6.97398,110.07377],[-6.97281,110.07274],[-6.97281,110.07274]]},{"m":"motor","km":4.623,"p":[[-6.97264,110.07288],[-6.96929,110.06127],[-6.96176,110.05282],[-6.95029,110.05515],[-6.9456,110.05047],[-6.9456,110.05047]]}]},{"d":"2026-10-11","legs":[{"m":"motor","km":2.586,"p":[[-6.9466,110.05096],[-6.95704,110.05469],[-6.94561,110.05049],[-6.94561,110.05049]]},{"m":"motor","km":0.246,"p":[[-6.9454,110.05061],[-6.9454,110.05061],[-6.94506,110.05281]]},{"m":"motor","km":0.254,"p":[[-6.94504,110.05285],[-6.94501,110.05055]]}]},{"d":"2026-10-12","legs":[{"m":"motor","km":0.338,"p":[[-6.94565,110.0504],[-6.94336,110.05185],[-6.9657,110.15933],[-6.94362,110.05165]]},{"m":"motor","km":14.983,"p":[[-6.96188,110.18196],[-6.9665,110.16216],[-6.962,110.14557],[-6.96303,110.11869],[-6.95412,110.09658],[-6.95054,110.07119],[-6.94734,110.05292],[-6.94563,110.05049],[-6.94563,110.05049]]},{"m":"motor","km":4.185,"p":[[-6.94576,110.05035],[-6.9758,110.07318],[-6.9758,110.07318]]},{"m":"motor","km":1.335,"p":[[-6.97479,110.07336],[-6.97479,110.07336],[-6.96509,110.07392],[-6.96284,110.07351]]},{"m":"motor","km":3.363,"p":[[-6.96249,110.07391],[-6.96249,110.07391],[-6.95451,110.06942],[-6.95056,110.05654],[-6.94598,110.05027]]}]},{"d":"2026-10-13","legs":[{"m":"mobil","km":38.394,"p":[[-6.94549,110.05036],[-6.94549,110.05036],[-6.95471,110.0821],[-6.938,110.12711],[-6.92681,110.15821],[-6.92145,110.20415],[-6.93769,110.21099],[-6.94594,110.22588],[-6.93732,110.24589],[-6.95022,110.27199],[-6.96853,110.289],[-6.97618,110.32684],[-6.98575,110.34102],[-6.98269,110.35367],[-6.98713,110.35931]]},{"m":"motor","km":1.721,"p":[[-6.98819,110.35866],[-6.98784,110.35966],[-6.99365,110.3441],[-6.99365,110.3441]]},{"m":"motor","km":1.608,"p":[[-6.99435,110.34667],[-6.99435,110.34667],[-6.9871,110.35922]]},{"m":"motor","km":38.535,"p":[[-6.98711,110.35932],[-6.97475,110.31553],[-6.9706,110.29072],[-6.94721,110.26601],[-6.93803,110.2469],[-6.94676,110.2265],[-6.92934,110.18288],[-6.9249,110.15385],[-6.96437,110.05855],[-6.94558,110.05046],[-6.94558,110.05046]]},{"m":"motor","km":0.29,"p":[[-6.94539,110.0504],[-6.94328,110.05193]]},{"m":"motor","km":0.328,"p":[[-6.94318,110.05194],[-6.94318,110.05194],[-6.94569,110.05038]]},{"m":"motor","km":3.076,"p":[[-6.94567,110.05048],[-6.94567,110.05048],[-6.97023,110.05963],[-6.97154,110.06008]]},{"m":"motor","km":3.065,"p":[[-6.97137,110.06007],[-6.94897,110.05278],[-6.94563,110.05052]]}]},{"d":"2026-10-14","legs":[{"m":"motor","km":15.124,"p":[[-6.9456,110.05048],[-6.9456,110.05048],[-6.95165,110.06347],[-6.95301,110.10756],[-6.95425,110.12268],[-6.96644,110.14244],[-6.96351,110.17411],[-6.96176,110.18186],[-6.96176,110.18186]]},{"m":"motor","km":15.015,"p":[[-6.96193,110.18186],[-6.96193,110.18186],[-6.96602,110.15949],[-6.95948,110.11925],[-6.9528,110.10601],[-6.95349,110.0784],[-6.95063,110.0713],[-6.95028,110.05829],[-6.94563,110.0505]]},{"m":"motor","km":5.529,"p":[[-6.94559,110.05044],[-6.94559,110.05044],[-6.96011,110.09835],[-6.96011,110.09835]]},{"m":"motor","km":2.779,"p":[[-6.95997,110.09853],[-6.95997,110.09853],[-6.96284,110.07352],[-6.96284,110.07352]]},{"m":"motor","km":3.986,"p":[[-6.96281,110.07354],[-6.9508,110.07226],[-6.95243,110.06123],[-6.94558,110.05045]]}]},{"d":"2026-10-15","legs":[{"m":"motor","km":38.295,"p":[[-6.94556,110.05031],[-6.94556,110.05031],[-6.95405,110.06854],[-6.95456,110.08184],[-6.93807,110.12812],[-6.92335,110.148],[-6.92554,110.16898],[-6.92035,110.19958],[-6.94323,110.21875],[-6.94764,110.22894],[-6.9407,110.25497],[-6.96772,110.28539],[-6.97591,110.32391],[-6.98595,110.34253],[-6.98624,110.35843],[-6.98735,110.35944],[-6.98735,110.35944]]},{"m":"mobil","km":2.221,"p":[[-6.98714,110.35972],[-6.98714,110.35972],[-6.99491,110.34888],[-6.99405,110.34224],[-6.99405,110.34224]]},{"m":"mobil","km":0.262,"p":[[-6.99351,110.34653],[-6.99351,110.34653],[-6.99472,110.34857],[-6.99472,110.34857]]},{"m":"mobil","km":32.586,"p":[[-6.98703,110.3597],[-6.98285,110.35089],[-6.98542,110.33932],[-6.97582,110.32901],[-6.97273,110.29599],[-6.96827,110.28539],[-6.95714,110.28136],[-6.93915,110.25164],[-6.94355,110.24289],[-6.93756,110.21067],[-6.93049,110.16899],[-6.92553,110.1529],[-6.94316,110.11586],[-6.96009,110.09834]]},{"m":"motor","km":5.672,"p":[[-6.95962,110.09831],[-6.95962,110.09831],[-6.95171,110.07706],[-6.95244,110.06123],[-6.94598,110.05027],[-6.94598,110.05027]]}]},{"d":"2026-10-16","legs":[{"m":"motor","km":14.631,"p":[[-6.94564,110.05042],[-6.96189,110.18196],[-6.96189,110.18196]]},{"m":"mobil","km":15.159,"p":[[-6.96234,110.1809],[-6.96234,110.1809],[-6.96712,110.1652],[-6.96439,110.15127],[-6.96634,110.14178],[-6.95493,110.11495],[-6.95466,110.08205],[-6.95069,110.07728],[-6.94707,110.05092],[-6.94563,110.0505]]},{"m":"motor","km":4.193,"p":[[-6.94558,110.05047],[-6.94558,110.05047],[-6.97581,110.07319],[-6.97581,110.07319]]},{"m":"motor","km":0.704,"p":[[-6.97581,110.07318],[-6.97581,110.07318],[-6.97383,110.06711],[-6.97383,110.06711]]},{"m":"motor","km":0.826,"p":[[-6.97407,110.06714],[-6.97407,110.06714],[-6.9715,110.06013],[-6.9715,110.06013]]},{"m":"mobil","km":3.049,"p":[[-6.97121,110.06],[-6.94557,110.05043],[-6.94557,110.05043]]}]},{"d":"2026-10-17","legs":[{"m":"mobil","km":15.194,"p":[[-6.94555,110.05042],[-6.94555,110.05042],[-6.94777,110.05315],[-6.95037,110.05594],[-6.95587,110.08913],[-6.95285,110.10255],[-6.96504,110.13629],[-6.96265,110.14756],[-6.96645,110.1623],[-6.96189,110.18177],[-6.96189,110.18177]]},{"m":"motor","km":14.828,"p":[[-6.96237,110.1808],[-6.96194,110.18194],[-6.96697,110.16405],[-6.95486,110.1155],[-6.95366,110.09536],[-6.97588,110.07244],[-6.99029,110.0737]]},{"m":"motor","km":5.906,"p":[[-6.99138,110.07333],[-6.97591,110.07051],[-6.96797,110.06023],[-6.9456,110.05047]]},{"m":"motor","km":0.253,"p":[[-6.94551,110.05036],[-6.94519,110.05264],[-6.93774,110.05463],[-6.94519,110.05264]]},{"m":"motor","km":1.215,"p":[[-6.93709,110.04376],[-6.93709,110.04376],[-6.94568,110.05056]]},{"m":"motor","km":5.699,"p":[[-6.94554,110.0504],[-6.99138,110.0735],[-6.99138,110.0735]]},{"m":"motor","km":5.821,"p":[[-6.99136,110.07349],[-6.97368,110.06644],[-6.96416,110.05607],[-6.94567,110.05056]]},{"m":"motor","km":0.247,"p":[[-6.94563,110.0505],[-6.94514,110.05269]]},{"m":"mobil","km":6.515,"p":[[-6.94394,110.05254],[-6.93449,110.05058],[-6.93653,110.05114],[-6.91787,110.0506],[-6.93429,110.05044],[-6.9456,110.05045],[-6.9456,110.05045]]}]},{"d":"2026-10-18","legs":[{"m":"motor","km":1.279,"p":[[-6.94552,110.05039],[-6.93645,110.05069],[-6.93403,110.05087]]},{"m":"motor","km":1.296,"p":[[-6.93412,110.0509],[-6.93412,110.0509],[-6.94574,110.05043],[-6.94574,110.05043]]}]},{"d":"2026-10-19","legs":[{"m":"mobil","km":1.465,"p":[[-6.94575,110.0504],[-6.94575,110.0504],[-6.95147,110.06235],[-6.96363,110.17536],[-6.96206,110.18164],[-6.95147,110.06235]]},{"m":"motor","km":15.014,"p":[[-6.96193,110.18195],[-6.96193,110.18195],[-6.96608,110.15985],[-6.96451,110.15155],[-6.96628,110.14032],[-6.95372,110.09529],[-6.94964,110.05461],[-6.94567,110.05056],[-6.94567,110.05056]]},{"m":"motor","km":5.541,"p":[[-6.9456,110.05045],[-6.95997,110.09852],[-6.95997,110.09852]]},{"m":"motor","km":2.347,"p":[[-6.95997,110.09852],[-6.95997,110.09852],[-6.95699,110.08843],[-6.96401,110.08036]]},{"m":"motor","km":0.769,"p":[[-6.96402,110.08037],[-6.96284,110.07351]]},{"m":"motor","km":4.233,"p":[[-6.96284,110.07351],[-6.95278,110.07583],[-6.95459,110.06932],[-6.94915,110.05436],[-6.94562,110.05048],[-6.94562,110.05048]]}]},{"d":"2026-10-20","legs":[{"m":"mobil","km":38.539,"p":[[-6.94566,110.05048],[-6.95001,110.05504],[-6.95439,110.08173],[-6.95362,110.0962],[-6.9265,110.14504],[-6.92485,110.15193],[-6.9257,110.15363],[-6.92174,110.1839],[-6.92312,110.20614],[-6.943,110.21856],[-6.94781,110.22928],[-6.941,110.24455],[-6.96252,110.28276],[-6.95656,110.28256],[-6.97056,110.29156],[-6.97579,110.3259],[-6.98482,110.33807],[-6.98636,110.35798],[-6.98731,110.35927],[-6.98731,110.35927]]},{"m":"motor","km":30.743,"p":[[-6.98721,110.35932],[-6.98721,110.35932],[-6.98196,110.33554],[-6.97161,110.30426],[-6.95256,110.27741],[-6.94803,110.229],[-6.92517,110.184],[-6.92565,110.15338],[-6.95283,110.10188],[-6.95283,110.10188]]},{"m":"motor","km":0.858,"p":[[-6.953,110.10169],[-6.96002,110.09848]]},{"m":"motor","km":3.065,"p":[[-6.94554,110.05042],[-6.9507,110.07038],[-6.95054,110.05673],[-6.94554,110.05042],[-6.94554,110.05037],[-6.94556,110.05037],[-6.97133,110.06004]]},{"m":"motor","km":0.135,"p":[[-6.97133,110.06004],[-6.97133,110.06004],[-6.97021,110.05957],[-6.97021,110.05957]]},{"m":"motor","km":0.617,"p":[[-6.96085,110.05299],[-6.95539,110.05404],[-6.94557,110.05041],[-6.95539,110.05404]]}]},{"d":"2026-10-21","legs":[{"m":"motor","km":14.634,"p":[[-6.94558,110.05039],[-6.96193,110.18194],[-6.96193,110.18194]]},{"m":"motor","km":15.2,"p":[[-6.96182,110.18195],[-6.96182,110.18195],[-6.96699,110.16355],[-6.96364,110.14991],[-6.9664,110.14306],[-6.95354,110.09881],[-6.9538,110.07864],[-6.95053,110.0712],[-6.95022,110.05534],[-6.9457,110.05033]]},{"m":"motor","km":5.54,"p":[[-6.94568,110.05041],[-6.96002,110.09848],[-6.96002,110.09848]]},{"m":"motor","km":0.918,"p":[[-6.96402,110.08037],[-6.96454,110.07385],[-6.96282,110.07349]]},{"m":"motor","km":3.156,"p":[[-6.96283,110.07351],[-6.94654,110.0501]]}]},{"d":"2026-10-22","legs":[{"m":"motor","km":1.859,"p":[[-6.94561,110.05035],[-6.94561,110.05035],[-6.94336,110.05185],[-6.94334,110.04515],[-6.94495,110.05185],[-6.95975,110.0552],[-6.9677,110.05978],[-6.97257,110.07037],[-6.98113,110.07],[-6.99029,110.07364],[-6.94495,110.05185]]},{"m":"motor","km":6.887,"p":[[-6.99134,110.07349],[-6.93707,110.04343]]},{"m":"motor","km":4.377,"p":[[-6.94239,110.05222],[-6.94561,110.05032],[-6.94303,110.05222],[-6.9758,110.07318],[-6.9758,110.07318]]},{"m":"motor","km":0.143,"p":[[-6.99016,110.07381],[-6.98464,110.07163],[-6.99016,110.07381],[-6.99029,110.0737],[-6.99138,110.07348],[-6.99138,110.07348]]},{"m":"motor","km":5.934,"p":[[-6.99135,110.07349],[-6.99135,110.07349],[-6.97172,110.06281],[-6.96932,110.06144],[-6.96229,110.05318],[-6.95648,110.05417],[-6.94555,110.05035],[-6.94555,110.05035]]}]},{"d":"2026-10-23","legs":[{"m":"motor","km":14.632,"p":[[-6.94557,110.05035],[-6.96187,110.1819]]},{"m":"motor","km":14.992,"p":[[-6.96214,110.18172],[-6.96696,110.16619],[-6.96586,110.14321],[-6.95646,110.08647],[-6.9552,110.06812],[-6.94551,110.05022],[-6.94551,110.05022]]},{"m":"motor","km":1.367,"p":[[-6.94552,110.0504],[-6.94552,110.0504],[-6.93324,110.05074],[-6.93324,110.05074]]},{"m":"motor","km":2.449,"p":[[-6.93708,110.04347],[-6.93981,110.05678],[-6.94557,110.05043]]},{"m":"motor","km":0.329,"p":[[-6.94556,110.05038],[-6.94556,110.05038],[-6.94303,110.05193],[-6.94303,110.05193]]},{"m":"motor","km":0.577,"p":[[-6.94317,110.05194],[-6.94317,110.05194],[-6.94536,110.05269],[-6.94663,110.05008],[-6.94663,110.05008]]},{"m":"motor","km":3.159,"p":[[-6.94573,110.05046],[-6.95012,110.05507],[-6.97123,110.06153],[-6.97133,110.06003],[-6.97123,110.06153]]},{"m":"motor","km":2.786,"p":[[-6.97133,110.06003],[-6.97133,110.06003],[-6.97267,110.06316],[-6.98136,110.0702],[-6.99137,110.07347]]},{"m":"motor","km":2.569,"p":[[-6.99139,110.07353],[-6.97863,110.07084],[-6.97263,110.06269]]},{"m":"motor","km":3.372,"p":[[-6.97263,110.06263],[-6.95031,110.05535],[-6.94558,110.05033],[-6.94558,110.05033]]}]},{"d":"2026-10-24","legs":[{"m":"motor","km":14.909,"p":[[-6.94558,110.05037],[-6.94558,110.05037],[-6.95052,110.07075],[-6.95407,110.09764],[-6.9663,110.14113],[-6.96201,110.14625],[-6.96383,110.15024],[-6.96249,110.18082],[-6.96249,110.18082]]},{"m":"motor","km":14.94,"p":[[-6.96239,110.18206],[-6.96434,110.15124],[-6.96491,110.13618],[-6.95219,110.10851],[-6.9541,110.09689],[-6.97254,110.0753],[-6.99065,110.07354]]},{"m":"motor","km":6.129,"p":[[-6.99134,110.07348],[-6.97881,110.0698],[-6.96158,110.05283],[-6.95053,110.05507],[-6.94564,110.05052],[-6.94564,110.05052]]},{"m":"motor","km":4.483,"p":[[-6.94585,110.05071],[-6.94585,110.05071],[-6.94792,110.05117],[-6.9631,110.05521],[-6.96929,110.06131],[-6.97238,110.06829],[-6.97287,110.07449],[-6.97287,110.07449]]},{"m":"motor","km":1.141,"p":[[-6.97287,110.0745],[-6.97287,110.0745],[-6.97221,110.06814],[-6.9683,110.06805]]}]},{"d":"2026-10-27","legs":[{"m":"motor","km":3.004,"p":[[-6.96002,110.09848],[-6.95337,110.09779],[-6.96401,110.08034],[-6.96401,110.08034]]},{"m":"motor","km":3.167,"p":[[-6.96401,110.08032],[-6.97507,110.073],[-6.99031,110.07362]]},{"m":"motor","km":6.15,"p":[[-6.99141,110.07341],[-6.99141,110.07341],[-6.97379,110.06756],[-6.96074,110.05302],[-6.95093,110.0552],[-6.94557,110.05033],[-6.94557,110.05033]]}]},{"d":"2026-10-28","legs":[{"m":"mobil","km":3.469,"p":[[-6.94559,110.05038],[-6.94559,110.05038],[-6.95453,110.08049],[-6.95507,110.11525],[-6.95981,110.11972],[-6.96193,110.18194],[-6.95453,110.08049]]},{"m":"motor","km":15.234,"p":[[-6.96183,110.18195],[-6.96367,110.17486],[-6.96639,110.16195],[-6.96334,110.14374],[-6.96617,110.14112],[-6.95562,110.07855],[-6.9505,110.07107],[-6.95059,110.05639],[-6.94552,110.05034],[-6.94552,110.05034]]},{"m":"motor","km":5.55,"p":[[-6.94557,110.05035],[-6.96002,110.09848],[-6.96002,110.09848]]},{"m":"motor","km":2.411,"p":[[-6.96002,110.09848],[-6.96568,110.0794],[-6.96401,110.08034],[-6.96402,110.08034],[-6.96294,110.07347],[-6.96402,110.08034]]},{"m":"motor","km":3.197,"p":[[-6.96282,110.07351],[-6.94557,110.05034]]}]},{"d":"2026-10-29","legs":[{"m":"motor","km":39.102,"p":[[-6.94559,110.05036],[-6.95044,110.07006],[-6.95391,110.07818],[-6.95115,110.10427],[-6.92485,110.15196],[-6.92693,110.16369],[-6.9204,110.19604],[-6.92255,110.20646],[-6.92883,110.20815],[-6.9504,110.23391],[-6.93848,110.24528],[-6.94077,110.25533],[-6.95393,110.27993],[-6.96852,110.28675],[-6.97585,110.32251],[-6.98455,110.33804],[-6.98466,110.35709],[-6.98711,110.35927]]},{"m":"mobil","km":40.138,"p":[[-6.98737,110.35939],[-6.98737,110.35939],[-6.98041,110.33479],[-6.95861,110.28229],[-6.94115,110.25535],[-6.94374,110.24261],[-6.95118,110.23513],[-6.94444,110.24406],[-6.92904,110.18251],[-6.93031,110.16354],[-6.91929,110.1371],[-6.93729,110.12954],[-6.9514,110.10415],[-6.94559,110.05041],[-6.94559,110.05041]]},{"m":"motor","km":3.086,"p":[[-6.94558,110.05039],[-6.94558,110.05039],[-6.96341,110.05584],[-6.97133,110.06003],[-6.97133,110.06003]]},{"m":"mobil","km":3.063,"p":[[-6.97133,110.06003],[-6.954,110.05438],[-6.94557,110.05035],[-6.94557,110.05035]]}]},{"d":"2026-10-30","legs":[{"m":"motor","km":14.641,"p":[[-6.94566,110.0503],[-6.9619,110.18193]]},{"m":"motor","km":13.098,"p":[[-6.96191,110.1817],[-6.96191,110.1817],[-6.96306,110.15201],[-6.93664,110.15935],[-6.92808,110.16645],[-6.93321,110.16151],[-6.94436,110.1715],[-6.95465,110.17535],[-6.96347,110.17436],[-6.96192,110.18188],[-6.96192,110.18188]]},{"m":"motor","km":19.722,"p":[[-6.96186,110.18187],[-6.96186,110.18187],[-6.96695,110.16403],[-6.96418,110.15066],[-6.96608,110.14311],[-6.93968,110.15594],[-6.95379,110.09655],[-6.95065,110.05695],[-6.9457,110.05036]]},{"m":"motor","km":0.267,"p":[[-6.94561,110.05033],[-6.94561,110.05033],[-6.94511,110.0527],[-6.93425,110.05044],[-6.94511,110.0527]]},{"m":"motor","km":6.506,"p":[[-6.93706,110.04338],[-6.93416,110.05009],[-6.94498,110.05076],[-6.96946,110.06146],[-6.9728,110.07092],[-6.9758,110.07319],[-6.9758,110.07319]]},{"m":"motor","km":0.672,"p":[[-6.9758,110.07318],[-6.9758,110.07318],[-6.9742,110.06731]]},{"m":"motor","km":0.856,"p":[[-6.97412,110.06727],[-6.97412,110.06727],[-6.97138,110.06003],[-6.97138,110.06003]]},{"m":"motor","km":2.681,"p":[[-6.97133,110.06003],[-6.97133,110.06003],[-6.99145,110.07343],[-6.99145,110.07343]]},{"m":"motor","km":5.934,"p":[[-6.99134,110.07349],[-6.99134,110.07349],[-6.97044,110.06186],[-6.95775,110.05367],[-6.94986,110.0551],[-6.94555,110.05034],[-6.94555,110.05034]]}]},{"d":"2026-10-31","legs":[{"m":"mobil","km":14.95,"p":[[-6.94554,110.05034],[-6.96171,110.11945],[-6.95815,110.11825],[-6.96194,110.18195],[-6.96194,110.18195]]},{"m":"motor","km":15.171,"p":[[-6.96193,110.18195],[-6.96193,110.18195],[-6.96587,110.15919],[-6.96166,110.14409],[-6.96421,110.13123],[-6.95423,110.11474],[-6.951,110.05892],[-6.94559,110.05045]]},{"m":"motor","km":18.629,"p":[[-6.946,110.05026],[-6.946,110.05026],[-6.95895,110.14467],[-6.9758,110.07318]]},{"m":"motor","km":0.692,"p":[[-6.97567,110.07311],[-6.97567,110.07311],[-6.97393,110.06709]]},{"m":"motor","km":5.296,"p":[[-6.97397,110.06711],[-6.97397,110.06711],[-6.97247,110.06259],[-6.95757,110.05377],[-6.94148,110.0519],[-6.93709,110.04359]]},{"m":"motor","km":2.457,"p":[[-6.93706,110.04333],[-6.93706,110.04333],[-6.93545,110.05072],[-6.94231,110.05659],[-6.9368,110.05575],[-6.9368,110.05575]]}]},{"d":"2026-11-01","legs":[{"m":"motor","km":1.142,"p":[[-6.9368,110.05575],[-6.9368,110.05575],[-6.94558,110.0504],[-6.94558,110.0504]]},{"m":"motor","km":1.682,"p":[[-6.94553,110.05032],[-6.93465,110.05061],[-6.93347,110.05035],[-6.93347,110.05035]]},{"m":"motor","km":1.575,"p":[[-6.93196,110.05007],[-6.93196,110.05007],[-6.92207,110.04995],[-6.9185,110.05233]]},{"m":"motor","km":2.176,"p":[[-6.9185,110.05232],[-6.9165,110.05592],[-6.90417,110.05246],[-6.90376,110.05513],[-6.90376,110.05513]]},{"m":"motor","km":8.937,"p":[[-6.90434,110.05419],[-6.91947,110.06749],[-6.9179,110.0526],[-6.91669,110.05111],[-6.90815,110.05061],[-6.90376,110.05512],[-6.9176,110.05222],[-6.90376,110.05512],[-6.90376,110.05512]]},{"m":"motor","km":5.363,"p":[[-6.90376,110.05512],[-6.90814,110.0506],[-6.91582,110.05509],[-6.91832,110.05288],[-6.93591,110.05089],[-6.94536,110.05264],[-6.94556,110.05038]]}]},{"d":"2026-11-02","legs":[{"m":"motor","km":14.635,"p":[[-6.94556,110.05036],[-6.96191,110.18192]]},{"m":"motor","km":15.005,"p":[[-6.96186,110.18084],[-6.96186,110.18084],[-6.9669,110.16585],[-6.96638,110.14121],[-6.9547,110.1139],[-6.9498,110.05832],[-6.94705,110.05114],[-6.94554,110.05033],[-6.94554,110.05033]]},{"m":"motor","km":3.911,"p":[[-6.9758,110.07317],[-6.95213,110.07693],[-6.96281,110.07351]]},{"m":"motor","km":3.316,"p":[[-6.96279,110.0735],[-6.95153,110.06325],[-6.95055,110.05643],[-6.94557,110.05037]]}]},{"d":"2026-11-03","legs":[{"m":"motor","km":18.829,"p":[[-6.94558,110.05036],[-6.9433,110.21978],[-6.94392,110.22074]]},{"m":"motor","km":0.783,"p":[[-6.98824,110.35898],[-6.99222,110.35316],[-6.99222,110.35316]]},{"m":"motor","km":0.872,"p":[[-6.99208,110.35345],[-6.98853,110.35757],[-6.98712,110.35928]]},{"m":"motor","km":38.17,"p":[[-6.98706,110.35877],[-6.98706,110.35877],[-6.93855,110.12518],[-6.9729,110.07419],[-6.95076,110.0721],[-6.95036,110.05633],[-6.94588,110.05051]]},{"m":"motor","km":3.981,"p":[[-6.94571,110.05015],[-6.94571,110.05015],[-6.97274,110.0738],[-6.97274,110.0738]]},{"m":"motor","km":2.168,"p":[[-6.97275,110.07379],[-6.97275,110.07379],[-6.97796,110.0712],[-6.99141,110.07347],[-6.99141,110.07347]]},{"m":"motor","km":6.078,"p":[[-6.99143,110.07347],[-6.99143,110.07347],[-6.97171,110.05933],[-6.9702,110.06198],[-6.96805,110.06013],[-6.94815,110.05212],[-6.94554,110.05033]]}]},{"d":"2026-11-04","legs":[{"m":"motor","km":14.635,"p":[[-6.94555,110.05034],[-6.94555,110.05034],[-6.96183,110.1819]]},{"m":"motor","km":14.848,"p":[[-6.96375,110.17729],[-6.96191,110.18192],[-6.96375,110.17729],[-6.9665,110.16214],[-6.96269,110.14777],[-6.96581,110.13998],[-6.9631,110.12585],[-6.95243,110.1079],[-6.95632,110.08856],[-6.95065,110.05772],[-6.94324,110.05196],[-6.94324,110.05196]]},{"m":"motor","km":1.129,"p":[[-6.94317,110.05195],[-6.93745,110.04349]]},{"m":"motor","km":2.065,"p":[[-6.93746,110.0435],[-6.93746,110.0435],[-6.93471,110.04577],[-6.94536,110.05269],[-6.94554,110.05033],[-6.94554,110.05033]]},{"m":"motor","km":5.703,"p":[[-6.94556,110.05034],[-6.99142,110.07348]]},{"m":"motor","km":1.774,"p":[[-6.99149,110.07342],[-6.9854,110.0719],[-6.9758,110.07318],[-6.9758,110.07318]]},{"m":"motor","km":1.498,"p":[[-6.97607,110.07267],[-6.97277,110.07401],[-6.97089,110.07343],[-6.96822,110.07386],[-6.963,110.07374]]},{"m":"motor","km":3.415,"p":[[-6.96279,110.07351],[-6.95437,110.06936],[-6.95036,110.05571],[-6.94551,110.05033]]}]},{"d":"2026-11-05","legs":[{"m":"motor","km":38.417,"p":[[-6.94553,110.05033],[-6.94553,110.05033],[-6.94923,110.05828],[-6.95174,110.07638],[-6.95468,110.08209],[-6.95292,110.1016],[-6.92712,110.14425],[-6.92189,110.18233],[-6.92084,110.20326],[-6.93946,110.21248],[-6.94685,110.22764],[-6.9417,110.25662],[-6.95508,110.2823],[-6.97176,110.292],[-6.97621,110.32725],[-6.98712,110.35914]]},{"m":"mobil","km":35.892,"p":[[-6.98731,110.35945],[-6.98627,110.34558],[-6.97642,110.33064],[-6.97145,110.29241],[-6.94849,110.26506],[-6.92568,110.14527],[-6.94559,110.05039],[-6.94559,110.05039]]}]},{"d":"2026-11-06","legs":[{"m":"mobil","km":14.986,"p":[[-6.94559,110.05039],[-6.94559,110.05039],[-6.94262,110.07605],[-6.96063,110.12183],[-6.96303,110.1483],[-6.96441,110.15156],[-6.96191,110.18189],[-6.96191,110.18189]]},{"m":"motor","km":15.142,"p":[[-6.96187,110.18173],[-6.96187,110.18173],[-6.96363,110.14981],[-6.96551,110.13869],[-6.96304,110.12608],[-6.95543,110.11542],[-6.95389,110.07746],[-6.9505,110.06855],[-6.95041,110.05517],[-6.94559,110.05041]]},{"m":"motor","km":1.997,"p":[[-6.94558,110.05039],[-6.9439,110.05267],[-6.93465,110.04575],[-6.93748,110.04348]]},{"m":"motor","km":5.452,"p":[[-6.9371,110.04343],[-6.93444,110.05043],[-6.93768,110.05474],[-6.96195,110.05277],[-6.97136,110.06002],[-6.97136,110.06002]]},{"m":"motor","km":2.734,"p":[[-6.97133,110.06008],[-6.97133,110.06008],[-6.9893,110.07356],[-6.99149,110.07349],[-6.99149,110.07349]]},{"m":"motor","km":6.016,"p":[[-6.99147,110.07347],[-6.98046,110.07],[-6.97352,110.06571],[-6.961,110.053],[-6.95094,110.05511],[-6.94681,110.05035],[-6.94681,110.05035]]}]},{"d":"2026-11-07","legs":[{"m":"motor","km":14.898,"p":[[-6.94559,110.05039],[-6.94559,110.05039],[-6.95235,110.07696],[-6.95364,110.09871],[-6.96406,110.13084],[-6.96631,110.16068],[-6.96189,110.18186]]},{"m":"motor","km":9.408,"p":[[-6.96191,110.18189],[-6.95831,110.18081],[-6.94969,110.19619],[-6.93757,110.20233],[-6.93642,110.21021],[-6.93577,110.20331],[-6.94518,110.19952],[-6.9553,110.18579],[-6.96214,110.18188],[-6.96214,110.18188]]},{"m":"motor","km":35.774,"p":[[-6.96225,110.18204],[-6.96225,110.18204],[-6.94294,110.20001],[-6.93646,110.20967],[-7.00111,110.34055],[-6.97161,110.29306],[-6.97696,110.33135],[-6.98607,110.34177],[-6.98543,110.35764],[-6.99214,110.3538],[-6.9923,110.3463],[-6.9923,110.3463]]},{"m":"mobil","km":8.183,"p":[[-6.99196,110.34631],[-6.99196,110.34631],[-6.99245,110.35191],[-6.99836,110.34457],[-6.99673,110.34667],[-6.98478,110.33789],[-6.97595,110.32694],[-6.97321,110.30418],[-6.97441,110.30108]]},{"m":"motor","km":35.547,"p":[[-6.97435,110.30106],[-6.96678,110.28203],[-6.95402,110.27986],[-6.94043,110.25536],[-6.95044,110.23399],[-6.93607,110.20226],[-6.94802,110.19877],[-6.95477,110.18662],[-6.9621,110.18136],[-6.96611,110.16063],[-6.96435,110.15126],[-6.96633,110.14122],[-6.95975,110.11867],[-6.95283,110.10736],[-6.95585,110.08482],[-6.95352,110.07664],[-6.95438,110.06937],[-6.95023,110.05529],[-6.93634,110.0535],[-6.93726,110.04519],[-6.94518,110.0522],[-6.94559,110.0504]]},{"m":"mobil","km":16.437,"p":[[-6.94569,110.05024],[-6.92215,110.19725],[-6.92215,110.19725]]},{"m":"mobil","km":17.55,"p":[[-6.92218,110.19726],[-6.92244,110.18342],[-6.92846,110.18127],[-6.93022,110.16305],[-6.92539,110.15276],[-6.92637,110.14522],[-6.95494,110.0909],[-6.96505,110.07944],[-6.97247,110.07557],[-6.97042,110.06004]]},{"m":"mobil","km":2.985,"p":[[-6.97028,110.06084],[-6.97028,110.06084],[-6.94793,110.05083],[-6.94559,110.05038],[-6.94559,110.05038]]}]},{"d":"2026-11-08","legs":[{"m":"mobil","km":5.558,"p":[[-6.94559,110.05039],[-6.94915,110.0529],[-6.95544,110.08904],[-6.95269,110.09789]]},{"m":"mobil","km":3.373,"p":[[-6.95365,110.09633],[-6.95266,110.09794],[-6.96152,110.08262],[-6.97192,110.07578],[-6.97273,110.07373]]},{"m":"motor","km":4.263,"p":[[-6.97276,110.0733],[-6.97276,110.0733],[-6.9724,110.06844],[-6.96106,110.05297],[-6.9469,110.05028]]}]},{"d":"2026-11-09","legs":[{"m":"mobil","km":15.347,"p":[[-6.94559,110.0504],[-6.94559,110.0504],[-6.94236,110.06004],[-6.95193,110.07461],[-6.9525,110.07727],[-6.96417,110.09205],[-6.96186,110.18181],[-6.96186,110.18181]]},{"m":"mobil","km":15.387,"p":[[-6.96191,110.18189],[-6.96524,110.16763],[-6.96164,110.14405],[-6.96466,110.1302],[-6.9524,110.10308],[-6.95689,110.08811],[-6.94919,110.05789],[-6.95034,110.05519],[-6.94559,110.05039]]},{"m":"mobil","km":4.197,"p":[[-6.94559,110.05039],[-6.94559,110.05039],[-6.97582,110.07315]]},{"m":"motor","km":1.701,"p":[[-6.9758,110.07318],[-6.9758,110.07318],[-6.98395,110.07124],[-6.99035,110.07392]]},{"m":"motor","km":6.186,"p":[[-6.99144,110.07348],[-6.99144,110.07348],[-6.97754,110.07024],[-6.96551,110.05765],[-6.96118,110.05296],[-6.94913,110.05437],[-6.94558,110.05039]]}]},{"d":"2026-11-10","legs":[{"m":"mobil","km":34.435,"p":[[-6.94559,110.05039],[-6.98593,110.34314],[-6.98438,110.33818],[-6.98713,110.3593]]},{"m":"motor","km":35.635,"p":[[-6.98714,110.35897],[-6.98714,110.35897],[-6.93808,110.24872],[-6.95598,110.09019],[-6.95494,110.06842],[-6.94815,110.05244],[-6.94559,110.05039],[-6.94559,110.05039]]}]},{"d":"2026-11-11","legs":[{"m":"mobil","km":14.858,"p":[[-6.94559,110.0504],[-6.95311,110.06153],[-6.95445,110.09615],[-6.96191,110.1819]]},{"m":"motor","km":15.033,"p":[[-6.96191,110.1819],[-6.96191,110.1819],[-6.96366,110.17526],[-6.96277,110.14392],[-6.95369,110.09787],[-6.95583,110.08508],[-6.95095,110.05511],[-6.94561,110.05039],[-6.94561,110.05039]]},{"m":"motor","km":5.698,"p":[[-6.94561,110.05038],[-6.94561,110.05038],[-6.99142,110.07353]]},{"m":"motor","km":1.307,"p":[[-6.97453,110.07344],[-6.97453,110.07344],[-6.96279,110.0727]]},{"m":"motor","km":1.446,"p":[[-6.9628,110.07348],[-6.9628,110.07348],[-6.9758,110.07318]]},{"m":"motor","km":4.713,"p":[[-6.97579,110.07318],[-6.97276,110.07381],[-6.95978,110.05324],[-6.9575,110.05376],[-6.94917,110.05293],[-6.94562,110.05039]]}]},{"d":"2026-11-12","legs":[{"m":"motor","km":38.478,"p":[[-6.94562,110.05037],[-6.94562,110.05037],[-6.93798,110.12715],[-6.92509,110.15274],[-6.92647,110.1555],[-6.92072,110.20221],[-6.93518,110.20985],[-6.95133,110.23597],[-6.93776,110.24719],[-6.97035,110.29055],[-6.97981,110.33381],[-6.98592,110.34192],[-6.98644,110.35851],[-6.98724,110.35949],[-6.98724,110.35949]]},{"m":"motor","km":1.979,"p":[[-6.98821,110.35916],[-6.99599,110.34857],[-6.99231,110.34559],[-6.99231,110.34559]]},{"m":"motor","km":1.629,"p":[[-6.99353,110.34642],[-6.98709,110.35966]]},{"m":"mobil","km":37.775,"p":[[-6.98725,110.35962],[-6.98016,110.33403],[-6.96789,110.2808],[-6.95168,110.27489],[-6.94971,110.23821],[-6.93085,110.19927],[-6.92663,110.15631],[-6.9639,110.09094],[-6.94554,110.05038],[-6.94554,110.05038]]},{"m":"motor","km":1.197,"p":[[-6.94561,110.05038],[-6.94561,110.05038],[-6.93745,110.04332],[-6.93745,110.04332]]},{"m":"motor","km":1.279,"p":[[-6.9341,110.05026],[-6.9341,110.05026],[-6.93561,110.05073],[-6.94547,110.05041],[-6.94547,110.05041]]}]},{"d":"2026-11-13","legs":[{"m":"motor","km":21.126,"p":[[-6.94561,110.05038],[-6.94911,110.05439],[-6.95505,110.06849],[-6.95241,110.07717],[-6.9547,110.11397],[-6.96965,110.1194],[-6.96391,110.1503],[-6.96969,110.12817],[-6.96205,110.18184]]},{"m":"motor","km":14.069,"p":[[-6.96212,110.18145],[-6.96212,110.18145],[-6.96579,110.16769],[-6.96156,110.14425],[-6.96476,110.13368],[-6.95473,110.11398],[-6.95369,110.09535],[-6.9726,110.07084],[-6.9715,110.06467]]},{"m":"motor","km":3.387,"p":[[-6.97151,110.06458],[-6.96555,110.0576],[-6.95807,110.0558],[-6.94561,110.05038]]},{"m":"motor","km":3.202,"p":[[-6.94561,110.05038],[-6.94561,110.05038],[-6.95064,110.05516],[-6.95629,110.05416],[-6.97132,110.06005]]},{"m":"motor","km":2.598,"p":[[-6.97154,110.0619],[-6.97174,110.05997],[-6.97154,110.0619],[-6.98803,110.07324],[-6.99141,110.07352],[-6.99141,110.07352]]},{"m":"motor","km":6.014,"p":[[-6.99143,110.07343],[-6.99143,110.07343],[-6.9733,110.06484],[-6.96283,110.05451],[-6.95046,110.05528],[-6.94561,110.05039],[-6.94561,110.05039]]}]},{"d":"2026-11-14","legs":[{"m":"mobil","km":14.63,"p":[[-6.94561,110.05039],[-6.94561,110.05039],[-6.96192,110.18191]]},{"m":"motor","km":15.215,"p":[[-6.96189,110.18188],[-6.96189,110.18188],[-6.96508,110.15517],[-6.96446,110.13054],[-6.95222,110.10367],[-6.95602,110.08389],[-6.95223,110.07613],[-6.95047,110.0561],[-6.9456,110.05038],[-6.9456,110.05038]]},{"m":"motor","km":0.312,"p":[[-6.94317,110.05194],[-6.94317,110.05194],[-6.94552,110.0504],[-6.94552,110.0504]]},{"m":"motor","km":2.976,"p":[[-6.94561,110.05038],[-6.96016,110.05628],[-6.97058,110.05957]]},{"m":"motor","km":0.265,"p":[[-6.97132,110.06005],[-6.97132,110.06005],[-6.9693,110.06131],[-6.96415,110.05606],[-6.9536,110.05454],[-6.946,110.05022],[-6.9693,110.06131]]}]},{"d":"2026-11-15","legs":[{"m":"mobil","km":14.355,"p":[[-6.95475,110.09018],[-6.94828,110.05229],[-6.95215,110.07692],[-6.95356,110.07853],[-6.95475,110.09018],[-6.95111,110.10489],[-6.93185,110.14284],[-6.92416,110.15105],[-6.92744,110.16609],[-6.92627,110.16847],[-6.92203,110.18221],[-6.9204,110.20158],[-6.92288,110.20832]]},{"m":"motor","km":5.792,"p":[[-6.92269,110.20768],[-6.9231,110.20903],[-6.92254,110.20616],[-6.935,110.20241],[-6.93025,110.16838],[-6.92753,110.16645],[-6.92753,110.16645]]},{"m":"motor","km":6.824,"p":[[-6.92773,110.1677],[-6.92986,110.16849],[-6.93408,110.19648],[-6.93551,110.20298],[-6.92748,110.20394],[-6.92463,110.20459],[-6.92184,110.20461],[-6.92427,110.21268],[-6.92299,110.2132]]},{"m":"motor","km":21.356,"p":[[-6.92198,110.21388],[-6.92369,110.21282],[-6.92464,110.20499],[-6.92194,110.18253],[-6.9309,110.17453],[-6.92818,110.16621],[-6.93216,110.16229],[-6.92842,110.16539],[-6.92601,110.15474],[-6.92369,110.14613],[-6.93689,110.13295],[-6.9535,110.09654],[-6.95106,110.0672],[-6.95036,110.05556],[-6.94562,110.05039]]}]},{"d":"2026-11-16","legs":[{"m":"motor","km":14.63,"p":[[-6.94562,110.05038],[-6.96191,110.1819],[-6.96191,110.1819]]},{"m":"mobil","km":12.886,"p":[[-6.96192,110.18185],[-6.96192,110.18185],[-6.96605,110.14305],[-6.95343,110.09764],[-6.97083,110.07791],[-6.97285,110.07447],[-6.97181,110.06523],[-6.96309,110.05514],[-6.94562,110.05038],[-6.97286,110.07448]]},{"m":"motor","km":5.712,"p":[[-6.94561,110.05039],[-6.94561,110.05039],[-6.96064,110.09987],[-6.96064,110.09987]]},{"m":"motor","km":2.252,"p":[[-6.96002,110.09848],[-6.95871,110.0857],[-6.964,110.08033],[-6.964,110.08033]]},{"m":"motor","km":1.417,"p":[[-6.964,110.08033],[-6.964,110.08033],[-6.96873,110.07641],[-6.96277,110.07351]]},{"m":"motor","km":6.431,"p":[[-6.96277,110.0735],[-6.96277,110.0735],[-6.9715,110.07362],[-6.97862,110.07085],[-6.979,110.06979],[-6.96283,110.0545],[-6.94824,110.05263],[-6.94561,110.05038],[-6.94561,110.05038]]}]},{"d":"2026-11-17","legs":[{"m":"motor","km":8.5,"p":[[-6.94561,110.05038],[-6.93797,110.127],[-6.93797,110.127]]},{"m":"motor","km":28.709,"p":[[-6.93773,110.12699],[-6.93753,110.12901],[-6.92393,110.15002],[-6.92721,110.15871],[-6.92057,110.20196],[-6.93761,110.21087],[-6.93797,110.24655],[-6.96107,110.2832],[-6.97216,110.29737],[-6.97973,110.33385],[-6.98226,110.35073],[-6.98643,110.35861],[-6.98643,110.35861]]},{"m":"mobil","km":36.88,"p":[[-6.98726,110.35933],[-6.98726,110.35933],[-6.98257,110.3513],[-6.98377,110.33674],[-6.97214,110.30649],[-6.96697,110.28006],[-6.94988,110.27029],[-6.94402,110.22107],[-6.93615,110.2015],[-6.92992,110.16137],[-6.95751,110.09168],[-6.94338,110.05855],[-6.94559,110.05041],[-6.94559,110.05041]]},{"m":"motor","km":5.632,"p":[[-6.94561,110.05039],[-6.94561,110.05039],[-6.95123,110.06247],[-6.95909,110.09913],[-6.96069,110.09875],[-6.95909,110.09913]]},{"m":"motor","km":3.672,"p":[[-6.96003,110.09849],[-6.96003,110.09849],[-6.95889,110.08531],[-6.97482,110.07331],[-6.97482,110.07331]]},{"m":"motor","km":1.969,"p":[[-6.97481,110.07335],[-6.97481,110.07335],[-6.98194,110.07041],[-6.99146,110.0735]]},{"m":"motor","km":20.455,"p":[[-6.99121,110.07332],[-6.9331,110.1289],[-6.96792,110.06011],[-6.96197,110.05275],[-6.95313,110.05455],[-6.94561,110.05039]]}]},{"d":"2026-11-18","legs":[{"m":"motor","km":9.623,"p":[[-6.94561,110.05038],[-6.965,110.13535],[-6.96191,110.18191],[-6.965,110.13535]]},{"m":"mobil","km":15.067,"p":[[-6.96187,110.18189],[-6.96187,110.18189],[-6.96685,110.16501],[-6.95938,110.11907],[-6.95309,110.10688],[-6.94996,110.05485],[-6.94594,110.05026],[-6.94594,110.05026]]}]},{"d":"2026-11-19","legs":[{"m":"mobil","km":35.175,"p":[[-6.95458,110.08187],[-6.95064,110.05524],[-6.95463,110.06866],[-6.95362,110.0786],[-6.95458,110.08187],[-6.95339,110.09551],[-6.93594,110.13642],[-6.92338,110.14891],[-6.92135,110.19129],[-6.92602,110.20722],[-6.94093,110.21511],[-6.94622,110.22513],[-6.94841,110.2397],[-6.93959,110.24526],[-6.95005,110.27114],[-6.97298,110.29634],[-6.97893,110.33294],[-6.9857,110.33973],[-6.98375,110.35521],[-6.98719,110.35913]]},{"m":"motor","km":0.084,"p":[[-6.98765,110.35946],[-6.98765,110.35946],[-6.98826,110.359]]},{"m":"mobil","km":1.508,"p":[[-6.98826,110.359],[-6.98826,110.359],[-6.99357,110.34643]]},{"m":"mobil","km":1.576,"p":[[-6.99349,110.34655],[-6.98791,110.35968],[-6.98791,110.35968]]},{"m":"motor","km":35.533,"p":[[-6.98719,110.35944],[-6.9526,110.1021],[-6.95664,110.08546],[-6.95034,110.0556],[-6.946,110.05024]]},{"m":"motor","km":5.695,"p":[[-6.94561,110.05039],[-6.97147,110.06339],[-6.99139,110.07352]]},{"m":"motor","km":0.504,"p":[[-6.94144,110.05222],[-6.94144,110.05222],[-6.94561,110.05043]]}]},{"d":"2026-11-20","legs":[{"m":"motor","km":14.915,"p":[[-6.9456,110.05038],[-6.95412,110.09652],[-6.96503,110.13609],[-6.96615,110.1409],[-6.96429,110.14344],[-6.96647,110.16206],[-6.9619,110.18182]]},{"m":"motor","km":16.634,"p":[[-6.96218,110.18163],[-6.96682,110.16322],[-6.96305,110.12609],[-6.95761,110.11624],[-6.95014,110.05511],[-6.9456,110.05038],[-6.94422,110.05263],[-6.93721,110.045],[-6.93748,110.04349]]},{"m":"motor","km":0.173,"p":[[-6.93748,110.04349],[-6.93748,110.04349],[-6.93578,110.05078],[-6.93724,110.04504]]},{"m":"motor","km":3.06,"p":[[-6.9456,110.05039],[-6.9456,110.05039],[-6.97139,110.06003]]},{"m":"motor","km":1.522,"p":[[-6.97133,110.06005],[-6.97133,110.06005],[-6.97568,110.07312]]},{"m":"motor","km":4.616,"p":[[-6.97578,110.07318],[-6.97578,110.07318],[-6.97019,110.06195],[-6.96771,110.05968],[-6.95816,110.05372],[-6.95098,110.05512],[-6.94558,110.05041]]}]},{"d":"2026-11-21","legs":[{"m":"motor","km":14.764,"p":[[-6.94559,110.05038],[-6.94559,110.05038],[-6.9643,110.13109],[-6.96191,110.18192],[-6.96191,110.18192]]},{"m":"jalan","km":3.021,"p":[[-6.96228,110.18256],[-6.96276,110.18477],[-6.96197,110.18654],[-6.96002,110.18587],[-6.95952,110.18052],[-6.95867,110.18335],[-6.95959,110.18051],[-6.95772,110.1815],[-6.96025,110.18055],[-6.96208,110.18124],[-6.96208,110.18124]]},{"m":"mobil","km":15.185,"p":[[-6.96193,110.18186],[-6.96193,110.18186],[-6.96556,110.15711],[-6.96283,110.14379],[-6.96437,110.13033],[-6.95289,110.10597],[-6.95497,110.06926],[-6.94991,110.05512],[-6.94559,110.05038],[-6.94559,110.05038]]},{"m":"motor","km":3.053,"p":[[-6.9456,110.05038],[-6.9456,110.05038],[-6.97133,110.06005]]},{"m":"mobil","km":3.228,"p":[[-6.97033,110.06142],[-6.95852,110.05363],[-6.95154,110.055],[-6.94757,110.0508],[-6.94561,110.05048],[-6.94561,110.05048]]}]},{"d":"2026-11-22","legs":[{"m":"motor","km":13.216,"p":[[-6.94559,110.05039],[-6.94559,110.05039],[-6.95545,110.0869],[-6.92436,110.15095],[-6.9201,110.15107],[-6.9195,110.14556]]},{"m":"motor","km":16.406,"p":[[-6.92806,110.16638],[-6.92803,110.16635],[-6.92568,110.15328],[-6.95297,110.1017],[-6.95684,110.08805],[-6.94892,110.05832],[-6.94376,110.0592],[-6.9391,110.05142],[-6.93435,110.0505],[-6.94559,110.05038]]}]},{"d":"2026-11-23","legs":[{"m":"motor","km":14.632,"p":[[-6.94559,110.05038],[-6.94559,110.05038],[-6.96191,110.18192],[-6.96191,110.18192]]},{"m":"motor","km":18.673,"p":[[-6.96191,110.18192],[-6.96191,110.18192],[-6.96536,110.15628],[-6.96406,110.12808],[-6.95282,110.10597],[-6.95621,110.08393],[-6.94796,110.05082],[-6.9456,110.05038],[-6.95126,110.05497],[-6.96471,110.05677],[-6.9715,110.06378]]},{"m":"motor","km":3.704,"p":[[-6.97082,110.06149],[-6.97076,110.0617],[-6.96311,110.05515],[-6.961,110.05301],[-6.95217,110.05491],[-6.94912,110.05278],[-6.94668,110.0532],[-6.94554,110.05035],[-6.94554,110.05035]]},{"m":"motor","km":5.834,"p":[[-6.9456,110.05038],[-6.9456,110.05038],[-6.94856,110.05105],[-6.95536,110.08866],[-6.96069,110.09875],[-6.96069,110.09875]]},{"m":"motor","km":2.031,"p":[[-6.96002,110.09849],[-6.96002,110.09849],[-6.96402,110.08053],[-6.96402,110.08053]]},{"m":"motor","km":1.794,"p":[[-6.964,110.08034],[-6.96645,110.0785],[-6.97065,110.07617],[-6.9628,110.0735],[-6.9628,110.0735]]},{"m":"motor","km":5.561,"p":[[-6.96277,110.07352],[-6.96277,110.07352],[-6.96618,110.07403],[-6.97278,110.0738],[-6.97117,110.06323],[-6.96256,110.05522],[-6.94559,110.05039]]}]},{"d":"2026-11-24","legs":[{"m":"motor","km":34.415,"p":[[-6.9456,110.05038],[-6.9456,110.05038],[-6.98723,110.35936],[-6.98723,110.35936]]},{"m":"mobil","km":36.422,"p":[[-6.98707,110.35864],[-6.92208,110.13858],[-6.94957,110.10583],[-6.94271,110.05222],[-6.9456,110.05038],[-6.9456,110.05038]]},{"m":"motor","km":5.481,"p":[[-6.94553,110.05102],[-6.94553,110.05102],[-6.96004,110.09848]]},{"m":"motor","km":4.426,"p":[[-6.96002,110.09848],[-6.96002,110.09848],[-6.97132,110.06003],[-6.97132,110.06003]]},{"m":"motor","km":2.925,"p":[[-6.97143,110.05997],[-6.97358,110.06684],[-6.98991,110.0736],[-6.99139,110.07351],[-6.99139,110.07351]]},{"m":"motor","km":5.955,"p":[[-6.99138,110.07354],[-6.99138,110.07354],[-6.97622,110.07038],[-6.97283,110.06395],[-6.96689,110.0586],[-6.9456,110.05037],[-6.9456,110.05037]]}]},{"d":"2026-11-25","legs":[{"m":"motor","km":14.63,"p":[[-6.9456,110.05039],[-6.96191,110.18191],[-6.96191,110.18191]]},{"m":"motor","km":16.67,"p":[[-6.96211,110.18134],[-6.96509,110.13629],[-6.95768,110.08408],[-6.95062,110.06964],[-6.933,110.06339],[-6.9456,110.05038]]},{"m":"motor","km":5.687,"p":[[-6.94559,110.05037],[-6.95259,110.07756],[-6.95464,110.09212],[-6.96005,110.09848]]},{"m":"motor","km":2.118,"p":[[-6.96002,110.09848],[-6.96002,110.09848],[-6.96196,110.0822],[-6.96403,110.08034]]},{"m":"motor","km":1.602,"p":[[-6.964,110.08034],[-6.964,110.08034],[-6.96781,110.07799],[-6.96854,110.07388],[-6.96275,110.07353]]},{"m":"motor","km":5.564,"p":[[-6.96277,110.07351],[-6.96277,110.07351],[-6.97276,110.07384],[-6.97177,110.06525],[-6.9631,110.05514],[-6.95617,110.05399],[-6.94705,110.05095],[-6.94559,110.05036],[-6.94559,110.05036]]}]},{"d":"2026-11-26","legs":[{"m":"mobil","km":34.891,"p":[[-6.9456,110.05038],[-6.9456,110.05038],[-6.93503,110.12973],[-6.98719,110.35959],[-6.98719,110.35959]]},{"m":"mobil","km":34.304,"p":[[-6.98712,110.35964],[-6.98712,110.35964],[-6.94175,110.05222]]},{"m":"motor","km":4.196,"p":[[-6.94559,110.05038],[-6.97578,110.07318]]},{"m":"motor","km":1.773,"p":[[-6.97584,110.07317],[-6.98538,110.07194],[-6.99151,110.07349]]},{"m":"motor","km":7.292,"p":[[-6.99169,110.07428],[-6.99169,110.07428],[-6.98436,110.0713],[-6.98185,110.0704],[-6.97613,110.07273],[-6.96321,110.05595],[-6.94332,110.04552],[-6.94572,110.05032]]}]},{"d":"2026-11-27","legs":[{"m":"motor","km":14.661,"p":[[-6.94572,110.05032],[-6.96224,110.1821]]},{"m":"motor","km":15.118,"p":[[-6.96174,110.18167],[-6.96627,110.16007],[-6.964,110.14929],[-6.96622,110.14143],[-6.96374,110.12821],[-6.95248,110.10452],[-6.95511,110.09066],[-6.95066,110.05775],[-6.94681,110.05031],[-6.94681,110.05031]]},{"m":"motor","km":6.128,"p":[[-6.9457,110.05032],[-6.9457,110.05032],[-6.95448,110.05434],[-6.96881,110.06086],[-6.9726,110.07072],[-6.99161,110.07365]]},{"m":"motor","km":1.522,"p":[[-6.99011,110.07377],[-6.99011,110.07377],[-6.97647,110.0727],[-6.97647,110.0727]]},{"m":"motor","km":1.709,"p":[[-6.97582,110.07315],[-6.97392,110.0671],[-6.968,110.06017]]},{"m":"motor","km":2.728,"p":[[-6.96793,110.06012],[-6.96793,110.06012],[-6.95564,110.05398],[-6.94912,110.05277],[-6.94572,110.05032]]},{"m":"motor","km":7.201,"p":[[-6.94571,110.05032],[-6.95475,110.11492],[-6.96186,110.18195],[-6.95475,110.11492]]}]},{"d":"2026-11-28","legs":[{"m":"mobil","km":5.938,"p":[[-6.96173,110.18179],[-6.96173,110.18179],[-6.95494,110.18353],[-6.95162,110.18874],[-6.94626,110.1775],[-6.93046,110.18569],[-6.92443,110.18211],[-6.9214,110.18273]]},{"m":"mobil","km":8.928,"p":[[-6.92106,110.18273],[-6.92106,110.18273],[-6.93116,110.17599],[-6.9308,110.16342],[-6.94066,110.15563],[-6.97312,110.15008],[-6.98027,110.14904],[-6.98076,110.15202]]},{"m":"motor","km":13.136,"p":[[-6.98074,110.15205],[-6.98074,110.15205],[-6.95431,110.09205],[-6.95338,110.09684],[-6.95132,110.06315],[-6.95009,110.05469],[-6.94564,110.0504],[-6.94564,110.0504]]},{"m":"motor","km":2.088,"p":[[-6.94571,110.05031],[-6.94571,110.05031],[-6.93481,110.05111],[-6.9371,110.04355]]},{"m":"motor","km":2.391,"p":[[-6.93748,110.0435],[-6.93748,110.0435],[-6.94077,110.05678],[-6.9456,110.05047]]},{"m":"motor","km":1.621,"p":[[-6.94572,110.05032],[-6.94572,110.05032],[-6.95371,110.05461],[-6.95912,110.05348],[-6.95912,110.05348]]},{"m":"motor","km":0.523,"p":[[-6.96099,110.05287],[-6.96099,110.05287],[-6.95635,110.05366],[-6.95398,110.05449],[-6.94716,110.05302],[-6.94543,110.05037],[-6.95635,110.05366]]}]},{"d":"2026-11-29","legs":[{"m":"motor","km":5.02,"p":[[-6.94683,110.05044],[-6.94859,110.05105],[-6.95036,110.05521],[-6.95642,110.05402],[-6.95739,110.05696],[-6.96447,110.05684],[-6.96298,110.0557],[-6.96824,110.05576],[-6.97098,110.06254],[-6.97265,110.07248],[-6.97265,110.07248]]},{"m":"motor","km":1.502,"p":[[-6.97258,110.07258],[-6.97258,110.07258],[-6.97422,110.07355],[-6.98573,110.07204],[-6.98573,110.07204]]},{"m":"mobil","km":1.599,"p":[[-6.9859,110.0723],[-6.9859,110.0723],[-6.97867,110.07081],[-6.97486,110.07335],[-6.97278,110.0745],[-6.97278,110.0745]]},{"m":"motor","km":3.874,"p":[[-6.97262,110.07069],[-6.97262,110.07069],[-6.96413,110.05609],[-6.94885,110.05108],[-6.94693,110.05082]]}]},{"d":"2026-11-30","legs":[{"m":"mobil","km":14.83,"p":[[-6.94571,110.05032],[-6.9657,110.15816],[-6.96684,110.16742],[-6.96188,110.18187]]},{"m":"motor","km":15.147,"p":[[-6.96192,110.1819],[-6.96192,110.1819],[-6.96447,110.15189],[-6.95819,110.11853],[-6.95228,110.10357],[-6.95503,110.06735],[-6.94898,110.05199],[-6.94572,110.05032]]},{"m":"motor","km":6.226,"p":[[-6.94571,110.05031],[-6.94571,110.05031],[-6.94784,110.05025],[-6.95466,110.08206],[-6.95342,110.09687],[-6.96,110.09849]]},{"m":"motor","km":2.981,"p":[[-6.95975,110.09746],[-6.95975,110.09746],[-6.95378,110.09786],[-6.95525,110.09029],[-6.964,110.08052]]},{"m":"motor","km":1.431,"p":[[-6.96402,110.0803],[-6.9683,110.07437],[-6.96278,110.07351]]},{"m":"motor","km":3.688,"p":[[-6.9629,110.07347],[-6.9629,110.07347],[-6.94993,110.06645],[-6.9502,110.05505],[-6.94907,110.05244],[-6.94559,110.05042]]}]},{"d":"2026-12-01","legs":[{"m":"motor","km":38.776,"p":[[-6.94554,110.05036],[-6.94554,110.05036],[-6.9502,110.05529],[-6.95368,110.09533],[-6.93833,110.12617],[-6.93137,110.14291],[-6.92405,110.15016],[-6.92628,110.16819],[-6.92027,110.20051],[-6.92123,110.20351],[-6.93714,110.21091],[-6.94668,110.22662],[-6.94644,110.24028],[-6.93826,110.24618],[-6.95351,110.26129],[-6.95157,110.27215],[-6.96551,110.28181],[-6.97352,110.29767],[-6.98362,110.35378],[-6.98615,110.35865]]},{"m":"mobil","km":0.136,"p":[[-6.98615,110.35865],[-6.98615,110.35865],[-6.98719,110.35929]]},{"m":"mobil","km":22.443,"p":[[-6.987,110.35873],[-6.987,110.35873],[-6.97925,110.32941],[-6.97914,110.33299],[-6.91825,110.17507],[-6.91679,110.17649],[-6.9095,110.18008],[-6.9085,110.18213],[-6.89758,110.18701],[-6.91825,110.17507]]},{"m":"motor","km":1.051,"p":[[-6.89807,110.18867],[-6.89616,110.18414],[-6.8936,110.18557],[-6.89434,110.187]]},{"m":"motor","km":17.837,"p":[[-6.89443,110.18713],[-6.90405,110.17008],[-6.91746,110.16644],[-6.92405,110.15032],[-6.93611,110.13661],[-6.95374,110.0953],[-6.95008,110.0546],[-6.94571,110.05033],[-6.94571,110.05033]]},{"m":"motor","km":5.905,"p":[[-6.94572,110.05032],[-6.95042,110.07127],[-6.96218,110.10099],[-6.96218,110.10099]]},{"m":"motor","km":2.054,"p":[[-6.96003,110.09848],[-6.96003,110.09848],[-6.96402,110.08031]]},{"m":"motor","km":3.274,"p":[[-6.96403,110.08031],[-6.98408,110.07152],[-6.9914,110.07351]]},{"m":"motor","km":5.695,"p":[[-6.99139,110.07354],[-6.97119,110.06265],[-6.94911,110.05241],[-6.94569,110.05032]]}]},{"d":"2026-12-02","legs":[{"m":"motor","km":14.639,"p":[[-6.94571,110.05031],[-6.94571,110.05031],[-6.96191,110.18193],[-6.96191,110.18193]]},{"m":"motor","km":0.004,"p":[[-6.94572,110.05032],[-6.96609,110.16043],[-6.96317,110.11933],[-6.95633,110.08832],[-6.95071,110.05774],[-6.94572,110.05032],[-6.9457,110.05032],[-6.9457,110.05032],[-6.9457,110.05032]]},{"m":"motor","km":2.053,"p":[[-6.96003,110.09848],[-6.96401,110.08032],[-6.96401,110.08032]]},{"m":"motor","km":0.767,"p":[[-6.964,110.08033],[-6.96279,110.07349]]},{"m":"motor","km":3.606,"p":[[-6.96278,110.07349],[-6.96278,110.07349],[-6.95088,110.06795],[-6.95028,110.0556],[-6.9455,110.05039]]}]},{"d":"2026-12-03","legs":[{"m":"mobil","km":34.39,"p":[[-6.94571,110.05032],[-6.95414,110.09655],[-6.97302,110.30508],[-6.98613,110.35828],[-6.98718,110.35969],[-6.98613,110.35828]]},{"m":"mobil","km":34.598,"p":[[-6.98649,110.35994],[-6.98649,110.35994],[-6.97575,110.32388],[-6.95053,110.0552],[-6.94625,110.05111]]},{"m":"motor","km":6.19,"p":[[-6.94572,110.05031],[-6.94572,110.05031],[-6.95024,110.05541],[-6.955,110.06821],[-6.95427,110.09795],[-6.96003,110.09848]]},{"m":"motor","km":3.675,"p":[[-6.96003,110.09849],[-6.96003,110.09849],[-6.96287,110.08185],[-6.97257,110.07533],[-6.97582,110.07317]]},{"m":"motor","km":1.734,"p":[[-6.97579,110.07318],[-6.99137,110.07353],[-6.99137,110.07353]]},{"m":"motor","km":5.985,"p":[[-6.99122,110.07335],[-6.99122,110.07335],[-6.96552,110.05752],[-6.94497,110.05266],[-6.94572,110.05031]]}]},{"d":"2026-12-04","legs":[{"m":"motor","km":3.01,"p":[[-6.94572,110.05032],[-6.95252,110.07672],[-6.95252,110.07672]]},{"m":"motor","km":14.564,"p":[[-6.96196,110.18125],[-6.96196,110.18125],[-6.94572,110.05032]]},{"m":"motor","km":1.961,"p":[[-6.94515,110.05163],[-6.94226,110.0523],[-6.93417,110.0484],[-6.93722,110.04355]]},{"m":"motor","km":4.463,"p":[[-6.93748,110.04344],[-6.93748,110.04344],[-6.94308,110.05233],[-6.96414,110.05605],[-6.97145,110.06002],[-6.97145,110.06002]]},{"m":"motor","km":1.388,"p":[[-6.9715,110.06136],[-6.9715,110.06136],[-6.97576,110.07318]]},{"m":"motor","km":4.501,"p":[[-6.97577,110.07318],[-6.97577,110.07318],[-6.97025,110.06179],[-6.96705,110.05861],[-6.95492,110.05422],[-6.9525,110.05463],[-6.94567,110.05033]]}]},{"d":"2026-12-05","legs":[{"m":"motor","km":15.119,"p":[[-6.94566,110.05033],[-6.94566,110.05033],[-6.94994,110.05452],[-6.95433,110.09341],[-6.95251,110.10488],[-6.96408,110.1303],[-6.96604,110.16025],[-6.96173,110.18171],[-6.96173,110.18171]]},{"m":"motor","km":9.957,"p":[[-6.96204,110.18083],[-6.9634,110.17051],[-6.96639,110.14231],[-6.95286,110.10091],[-6.96003,110.09848]]},{"m":"motor","km":5.506,"p":[[-6.96003,110.09849],[-6.96003,110.09849],[-6.95523,110.09033],[-6.94627,110.05881],[-6.95265,110.05472]]},{"m":"motor","km":0.917,"p":[[-6.95274,110.05459],[-6.95274,110.05459],[-6.94566,110.05033]]},{"m":"motor","km":3.032,"p":[[-6.94578,110.0504],[-6.94578,110.0504],[-6.97132,110.06005],[-6.97132,110.06005]]},{"m":"motor","km":5.069,"p":[[-6.97132,110.06005],[-6.97132,110.06005],[-6.95122,110.05499],[-6.93417,110.04986],[-6.93717,110.0434]]},{"m":"motor","km":2.232,"p":[[-6.93708,110.04341],[-6.93708,110.04341],[-6.93499,110.04566],[-6.93344,110.05032],[-6.94534,110.05019],[-6.94534,110.05019]]}]},{"d":"2026-12-06","legs":[{"m":"motor","km":2.569,"p":[[-6.94566,110.05033],[-6.94566,110.05033],[-6.92257,110.04944],[-6.94566,110.05033],[-6.92257,110.04944]]}]},{"d":"2026-12-07","legs":[{"m":"motor","km":14.638,"p":[[-6.94565,110.05033],[-6.96191,110.18193]]},{"m":"motor","km":15.768,"p":[[-6.96182,110.18183],[-6.96182,110.18183],[-6.96194,110.14611],[-6.96739,110.14156],[-6.95273,110.11425],[-6.95432,110.06938],[-6.94525,110.05222],[-6.94737,110.05097],[-6.94566,110.05032]]},{"m":"motor","km":6.033,"p":[[-6.94565,110.05033],[-6.95432,110.06938],[-6.9538,110.09667],[-6.95939,110.0995],[-6.95939,110.0995]]},{"m":"motor","km":2.776,"p":[[-6.96003,110.09849],[-6.96278,110.07349]]},{"m":"motor","km":1.385,"p":[[-6.9628,110.0735],[-6.9628,110.0735],[-6.97488,110.07045]]},{"m":"motor","km":7.458,"p":[[-6.9749,110.07046],[-6.96773,110.05972],[-6.95858,110.05345],[-6.93417,110.04984],[-6.93721,110.0452],[-6.9444,110.05259],[-6.94567,110.05033]]}]},{"d":"2026-12-08","legs":[{"m":"mobil","km":34.468,"p":[[-6.94566,110.05033],[-6.98719,110.3598],[-6.98719,110.3598]]},{"m":"mobil","km":30.371,"p":[[-6.98712,110.35923],[-6.98712,110.35923],[-6.93633,110.20578],[-6.95306,110.10163],[-6.95999,110.0985],[-6.95999,110.0985]]},{"m":"motor","km":1.884,"p":[[-6.96279,110.0735],[-6.96279,110.0735],[-6.97147,110.06476],[-6.97135,110.06006]]},{"m":"motor","km":3.135,"p":[[-6.97132,110.06005],[-6.97132,110.06005],[-6.94922,110.05436],[-6.94557,110.05036]]}]},{"d":"2026-12-09","legs":[{"m":"mobil","km":14.638,"p":[[-6.94567,110.05033],[-6.94567,110.05033],[-6.9619,110.18193]]},{"m":"motor","km":15.816,"p":[[-6.96182,110.1818],[-6.96182,110.1818],[-6.96674,110.16488],[-6.9642,110.13096],[-6.95491,110.1279],[-6.95163,110.10394],[-6.955,110.09042],[-6.97589,110.07245],[-6.99152,110.07355]]},{"m":"motor","km":5.792,"p":[[-6.99137,110.07353],[-6.99137,110.07353],[-6.97273,110.06376],[-6.95977,110.05324],[-6.94562,110.05041],[-6.94562,110.05041]]},{"m":"motor","km":5.282,"p":[[-6.94565,110.05033],[-6.95664,110.09689],[-6.95664,110.09689]]},{"m":"motor","km":5.558,"p":[[-6.96002,110.09849],[-6.96002,110.09849],[-6.95112,110.06434],[-6.94566,110.05033]]}]},{"d":"2026-12-10","legs":[{"m":"mobil","km":38.522,"p":[[-6.94566,110.05033],[-6.94912,110.05274],[-6.95452,110.08179],[-6.95314,110.09769],[-6.92873,110.14381],[-6.92195,110.1827],[-6.92059,110.19667],[-6.93092,110.2087],[-6.93883,110.21191],[-6.94467,110.22117],[-6.94864,110.22972],[-6.93828,110.24625],[-6.97352,110.30025],[-6.97568,110.32158],[-6.98563,110.33966],[-6.98289,110.35367],[-6.98717,110.35996]]},{"m":"mobil","km":37.551,"p":[[-6.98706,110.35978],[-6.98706,110.35978],[-6.98514,110.35676],[-6.98489,110.3482],[-6.98561,110.34633],[-6.97576,110.32439],[-6.96722,110.28155],[-6.9517,110.27676],[-6.95114,110.23621],[-6.93541,110.20373],[-6.92644,110.15496],[-6.96377,110.0794],[-6.97529,110.07046],[-6.99142,110.07354],[-6.99142,110.07354]]},{"m":"mobil","km":5.764,"p":[[-6.99158,110.07429],[-6.99158,110.07429],[-6.97844,110.06989],[-6.97278,110.06265],[-6.94659,110.05074],[-6.94659,110.05074]]},{"m":"motor","km":5.549,"p":[[-6.94565,110.05033],[-6.96002,110.09848]]},{"m":"motor","km":3.793,"p":[[-6.96002,110.09849],[-6.96002,110.09849],[-6.97402,110.06715],[-6.97402,110.06715]]},{"m":"motor","km":0.764,"p":[[-6.97369,110.06654],[-6.97132,110.06005]]},{"m":"motor","km":2.594,"p":[[-6.97132,110.06005],[-6.97132,110.06005],[-6.97419,110.06921],[-6.97138,110.07359],[-6.96279,110.0735],[-6.96279,110.0735]]},{"m":"motor","km":3.372,"p":[[-6.96279,110.07351],[-6.96279,110.07351],[-6.95246,110.06122],[-6.95241,110.05455],[-6.94599,110.05023],[-6.94599,110.05023]]}]},{"d":"2026-12-11","legs":[{"m":"motor","km":14.671,"p":[[-6.94565,110.05033],[-6.94565,110.05033],[-6.95819,110.119],[-6.96149,110.18201],[-6.96149,110.18201]]},{"m":"motor","km":14.674,"p":[[-6.96199,110.18085],[-6.95087,110.06796],[-6.94747,110.05301],[-6.94565,110.05033]]},{"m":"motor","km":3.44,"p":[[-6.94566,110.05033],[-6.94566,110.05033],[-6.97196,110.06674],[-6.97196,110.06674]]},{"m":"motor","km":3.62,"p":[[-6.97167,110.06441],[-6.96165,110.05284],[-6.94785,110.05301],[-6.94566,110.05034],[-6.94566,110.05034]]}]},{"d":"2026-12-12","legs":[{"m":"motor","km":15.795,"p":[[-6.94566,110.05033],[-6.94566,110.05033],[-6.95052,110.04813],[-6.95581,110.08915],[-6.95302,110.10177],[-6.95626,110.11567],[-6.96556,110.13005],[-6.96164,110.14409],[-6.9649,110.15389],[-6.96197,110.18081],[-6.96197,110.18081]]},{"m":"motor","km":6.219,"p":[[-6.96093,110.18074],[-6.94722,110.19916],[-6.93605,110.20218],[-6.94399,110.22225]]},{"m":"motor","km":19.396,"p":[[-6.94406,110.22241],[-6.94967,110.2328],[-6.93723,110.2463],[-6.95162,110.27672],[-6.97003,110.28989],[-6.97593,110.32501],[-6.9842,110.33776],[-6.98321,110.35424],[-6.98666,110.3601],[-6.99151,110.35463],[-6.9939,110.34751]]},{"m":"motor","km":0.421,"p":[[-6.99341,110.34648],[-6.99341,110.34648],[-6.99414,110.35022],[-6.99414,110.35022]]}]},{"d":"2026-12-13","legs":[{"m":"motor","km":32.915,"p":[[-6.99349,110.34654],[-6.9474,110.05196],[-6.94567,110.05033],[-6.9474,110.05196]]}]},{"d":"2026-12-14","legs":[{"m":"motor","km":14.76,"p":[[-6.94567,110.05033],[-6.9655,110.15767],[-6.9619,110.18194]]},{"m":"motor","km":14.583,"p":[[-6.96197,110.1808],[-6.96197,110.1808],[-6.96328,110.14826],[-6.95951,110.11988],[-6.95227,110.076],[-6.94692,110.05035],[-6.94692,110.05035]]}]},{"d":"2026-12-15","legs":[{"m":"mobil","km":35.146,"p":[[-6.94565,110.05033],[-6.94565,110.05033],[-6.95097,110.06674],[-6.9363,110.13396],[-6.93558,110.13832],[-6.93271,110.14247],[-6.98641,110.35866],[-6.98641,110.35866]]},{"m":"mobil","km":21.928,"p":[[-6.98641,110.35865],[-6.98641,110.35865],[-6.9827,110.35066],[-6.98795,110.35795],[-6.96106,110.2832],[-6.96187,110.18195]]},{"m":"motor","km":14.983,"p":[[-6.9619,110.18194],[-6.96364,110.17021],[-6.96704,110.16728],[-6.96452,110.15189],[-6.95034,110.06674],[-6.94739,110.05273],[-6.94567,110.05033],[-6.94567,110.05033]]},{"m":"mobil","km":5.479,"p":[[-6.94655,110.05108],[-6.94566,110.05033],[-6.9526,110.07766],[-6.96002,110.09847]]},{"m":"mobil","km":5.019,"p":[[-6.96002,110.09848],[-6.96002,110.09848],[-6.96099,110.08297],[-6.9892,110.07357],[-6.9892,110.07357]]},{"m":"motor","km":5.675,"p":[[-6.99057,110.073],[-6.97755,110.07024],[-6.96879,110.06083],[-6.95487,110.05442],[-6.94588,110.05099]]}]},{"d":"2026-12-16","legs":[{"m":"motor","km":1.07,"p":[[-6.94565,110.05034],[-6.94565,110.05034],[-6.93858,110.04376],[-6.93562,110.04548],[-6.93411,110.05053],[-6.93858,110.04376]]},{"m":"motor","km":5.548,"p":[[-6.94565,110.05034],[-6.94565,110.05034],[-6.96003,110.09848],[-6.96003,110.09848]]},{"m":"motor","km":4.425,"p":[[-6.96001,110.09847],[-6.96001,110.09847],[-6.97138,110.06004],[-6.97138,110.06004]]},{"m":"motor","km":1.533,"p":[[-6.97132,110.06006],[-6.97347,110.06549],[-6.97577,110.07318]]},{"m":"motor","km":4.434,"p":[[-6.97577,110.07318],[-6.97577,110.07318],[-6.96846,110.06067],[-6.95857,110.05353],[-6.94793,110.05091],[-6.94565,110.05033],[-6.94565,110.05033]]}]},{"d":"2026-12-17","legs":[{"m":"motor","km":34.056,"p":[[-6.94565,110.05034],[-6.94565,110.05034],[-6.98412,110.35645],[-6.98412,110.35645]]},{"m":"motor","km":0.47,"p":[[-6.98453,110.35629],[-6.98453,110.35629],[-6.98703,110.35972]]},{"m":"mobil","km":36.138,"p":[[-6.98636,110.35826],[-6.96847,110.28556],[-6.92604,110.15423],[-6.95341,110.09934],[-6.95684,110.08806],[-6.9485,110.07827],[-6.94602,110.05026],[-6.94602,110.05026]]},{"m":"mobil","km":3.047,"p":[[-6.94565,110.05034],[-6.97131,110.06004]]},{"m":"motor","km":2.725,"p":[[-6.97131,110.06005],[-6.98508,110.07156],[-6.99141,110.07351],[-6.99141,110.07351]]},{"m":"mobil","km":5.761,"p":[[-6.99155,110.07432],[-6.9706,110.06165],[-6.95494,110.05424],[-6.94564,110.05035],[-6.94564,110.05035]]}]},{"d":"2026-12-18","legs":[{"m":"motor","km":4.203,"p":[[-6.94544,110.05046],[-6.97577,110.07318],[-6.97577,110.07318]]},{"m":"motor","km":1.637,"p":[[-6.97577,110.07318],[-6.98673,110.07261],[-6.9903,110.07374]]},{"m":"motor","km":6.17,"p":[[-6.99138,110.07352],[-6.97137,110.06562],[-6.94334,110.05222],[-6.94566,110.05034]]}]},{"d":"2026-12-19","legs":[{"m":"motor","km":14.627,"p":[[-6.94566,110.05034],[-6.96186,110.18185],[-6.96186,110.18185]]},{"m":"motor","km":10.555,"p":[[-6.96191,110.18194],[-6.96402,110.17704],[-6.96633,110.16136],[-6.96509,110.15469],[-6.9646,110.15205],[-6.96661,110.14283],[-6.97027,110.14064],[-6.97219,110.13365],[-6.9685,110.09909],[-6.96657,110.09679],[-6.96062,110.09746],[-6.96062,110.09746]]},{"m":"motor","km":5.707,"p":[[-6.96128,110.09836],[-6.96128,110.09836],[-6.95631,110.08856],[-6.95354,110.07659],[-6.95458,110.06866],[-6.94557,110.05039],[-6.94557,110.05039]]},{"m":"motor","km":4.195,"p":[[-6.94566,110.05028],[-6.97576,110.07318],[-6.97576,110.07318]]},{"m":"motor","km":4.514,"p":[[-6.97581,110.07318],[-6.97284,110.06365],[-6.94794,110.05123],[-6.94566,110.05035],[-6.94566,110.05035]]}]},{"d":"2026-12-20","legs":[{"m":"motor","km":14.915,"p":[[-6.94558,110.05009],[-6.94558,110.05009],[-6.95488,110.07195],[-6.95316,110.09652],[-6.94959,110.10545],[-6.93827,110.10992],[-6.95306,110.07716],[-6.95304,110.06302],[-6.94565,110.05034],[-6.94565,110.05034]]}]},{"d":"2026-12-21","legs":[{"m":"motor","km":13.589,"p":[[-6.94565,110.05035],[-6.94565,110.05035],[-6.95281,110.06116],[-6.96509,110.0928],[-6.95438,110.09056],[-6.96615,110.15461]]},{"m":"motor","km":30.165,"p":[[-6.96508,110.15488],[-6.96628,110.16067],[-6.96348,110.17358],[-6.95611,110.18224],[-6.95491,110.19356],[-6.96848,110.22089],[-6.96766,110.23526],[-6.96165,110.25248],[-6.97314,110.30787],[-6.98484,110.34858],[-6.98605,110.37511],[-6.98247,110.3858],[-6.97862,110.41215],[-6.97937,110.41563]]},{"m":"mobil","km":3.453,"p":[[-6.97936,110.41566],[-6.98309,110.41055],[-6.97858,110.41292],[-6.97147,110.42452],[-6.97432,110.42394],[-6.97139,110.42531],[-6.97139,110.42531]]},{"m":"mobil","km":11.737,"p":[[-6.97138,110.4257],[-6.97248,110.42278],[-6.97135,110.42514],[-6.97141,110.42872],[-6.97507,110.43493],[-6.98523,110.43141],[-6.98723,110.41682],[-6.98121,110.40029],[-6.98767,110.36906],[-6.98715,110.3601],[-6.98917,110.35628],[-6.99042,110.35566]]},{"m":"motor","km":24.326,"p":[[-6.98883,110.35695],[-6.98677,110.35802],[-6.98594,110.34268],[-6.97708,110.33093],[-6.97267,110.29605],[-6.96472,110.26993],[-6.96078,110.24674],[-6.97025,110.22647],[-6.96455,110.20916],[-6.95323,110.1943],[-6.96335,110.17101],[-6.96606,110.15461]]},{"m":"motor","km":11.732,"p":[[-6.96425,110.15052],[-6.96425,110.15052],[-6.96635,110.1429],[-6.95958,110.11958],[-6.95452,110.11362],[-6.952,110.10371],[-6.95445,110.06928],[-6.94699,110.0508],[-6.94565,110.05034]]}]},{"d":"2026-12-22","legs":[{"m":"motor","km":5.211,"p":[[-6.94563,110.05035],[-6.95108,110.07158],[-6.97613,110.07307]]},{"m":"motor","km":1.74,"p":[[-6.97577,110.07318],[-6.97577,110.07318],[-6.99142,110.0735]]},{"m":"motor","km":2.388,"p":[[-6.99138,110.07352],[-6.97277,110.07093],[-6.97228,110.06826],[-6.97228,110.06826]]},{"m":"motor","km":3.814,"p":[[-6.97216,110.06824],[-6.97216,110.06824],[-6.9702,110.06214],[-6.94953,110.05485],[-6.94565,110.05036],[-6.94565,110.05036]]}]},{"d":"2026-12-23","legs":[{"m":"mobil","km":14.619,"p":[[-6.9456,110.05039],[-6.96219,110.18178]]},{"m":"motor","km":9.369,"p":[[-6.96208,110.1815],[-6.96429,110.15422],[-6.9686,110.09688]]},{"m":"motor","km":1.715,"p":[[-6.96867,110.09687],[-6.97007,110.0814]]},{"m":"motor","km":5.311,"p":[[-6.97024,110.0812],[-6.97271,110.07382],[-6.96346,110.05576],[-6.96197,110.05273],[-6.94565,110.05034],[-6.94565,110.05034]]},{"m":"motor","km":4.203,"p":[[-6.94572,110.05008],[-6.94572,110.05008],[-6.97577,110.07318]]},{"m":"motor","km":1.634,"p":[[-6.97577,110.07318],[-6.98668,110.07264],[-6.99028,110.07373]]},{"m":"motor","km":5.984,"p":[[-6.99161,110.07361],[-6.97174,110.06451],[-6.95281,110.06116],[-6.946,110.05027],[-6.946,110.05027]]}]},{"d":"2026-12-24","legs":[{"m":"mobil","km":5.586,"p":[[-6.94564,110.05034],[-6.94564,110.05034],[-6.99054,110.07306]]},{"m":"motor","km":58.848,"p":[[-6.99054,110.07307],[-6.97335,110.07419],[-6.95517,110.09007],[-6.93038,110.14328],[-6.92324,110.14687],[-6.92385,110.15016],[-6.92715,110.15877],[-6.9203,110.20068],[-6.92173,110.20482],[-6.93851,110.21166],[-6.95335,110.24119],[-6.95697,110.25058],[-6.9635,110.25063],[-6.96417,110.24759],[-6.97489,110.24954],[-6.97222,110.24818],[-6.97795,110.24973],[-6.98933,110.25877],[-6.9869,110.25832],[-6.99545,110.26145],[-6.9918,110.26107],[-7.0065,110.26553],[-7.01699,110.26502],[-7.02443,110.26568],[-7.02024,110.26607],[-7.02763,110.26694],[-7.03406,110.26628],[-7.03169,110.26482],[-7.03878,110.26572],[-7.04277,110.26258],[-7.04118,110.26456],[-7.04526,110.26394],[-7.05197,110.25928],[-7.06348,110.25644],[-7.06991,110.2564],[-7.06655,110.25712],[-7.0906,110.26805],[-7.09239,110.2702],[-7.09056,110.27533],[-7.09225,110.27039],[-7.09409,110.27468],[-7.10214,110.27481],[-7.10348,110.27888],[-7.12771,110.27979],[-7.12495,110.2787],[-7.13163,110.28454],[-7.14263,110.28723],[-7.15321,110.2854],[-7.15086,110.2852],[-7.15848,110.28381],[-7.16533,110.28314],[-7.16737,110.28157],[-7.17173,110.28587],[-7.16933,110.2853],[-7.17399,110.28502],[-7.18076,110.29075],[-7.17931,110.28815],[-7.18447,110.28979],[-7.18313,110.29113],[-7.18899,110.28992],[-7.18668,110.28915],[-7.19073,110.29265],[-7.1898,110.29857],[-7.19053,110.30093],[-7.19102,110.29301],[-7.18993,110.29102],[-7.1906,110.28999]]},{"m":"jalan","km":1.123,"p":[[-7.19394,110.28582],[-7.19394,110.28582],[-7.18779,110.28713],[-7.19021,110.29011],[-7.19021,110.29011]]},{"m":"motor","km":6.538,"p":[[-7.1908,110.28983],[-7.18142,110.29156],[-7.17921,110.28873],[-7.17657,110.28565],[-7.17435,110.28554],[-7.17187,110.28557],[-7.16949,110.28549],[-7.16746,110.28131],[-7.16551,110.28308],[-7.16038,110.28456],[-7.1582,110.28397],[-7.15298,110.28341],[-7.15037,110.28364],[-7.14917,110.28525],[-7.14155,110.28735]]},{"m":"motor","km":21.469,"p":[[-7.14109,110.2873],[-7.13255,110.28516],[-7.12654,110.27877],[-7.10579,110.27772],[-7.10351,110.27879],[-7.10208,110.27486],[-7.09541,110.27487],[-7.09279,110.27338],[-7.09244,110.2699],[-7.07228,110.25669],[-7.06891,110.25622],[-7.06635,110.25705],[-7.06318,110.25644],[-7.04552,110.26404],[-7.04295,110.26239],[-7.04052,110.26502],[-7.03559,110.2646],[-7.03433,110.2667],[-7.03237,110.26451],[-7.03053,110.26574],[-7.02898,110.26695],[-7.02257,110.26507],[-7.01992,110.26555],[-7.01725,110.2647],[-7.01208,110.26602],[-7.00572,110.26528],[-6.97345,110.2488],[-6.97345,110.2488]]},{"m":"motor","km":19.499,"p":[[-6.97334,110.24887],[-6.99054,110.07305],[-6.99054,110.07305]]},{"m":"motor","km":5.589,"p":[[-6.99061,110.07295],[-6.94564,110.05035]]}]},{"d":"2026-12-25","legs":[{"m":"motor","km":5.807,"p":[[-6.94565,110.05035],[-6.94791,110.05166],[-6.95859,110.05351],[-6.97753,110.07024],[-6.99059,110.07355]]},{"m":"motor","km":1.735,"p":[[-6.99137,110.07352],[-6.97577,110.07318],[-6.97577,110.07318]]},{"m":"motor","km":5.868,"p":[[-6.97519,110.07117],[-6.97522,110.07108],[-6.96529,110.05738],[-6.94955,110.05491],[-6.93532,110.04547],[-6.93746,110.04349],[-6.93746,110.04349]]},{"m":"motor","km":2.188,"p":[[-6.93748,110.04349],[-6.93748,110.04349],[-6.93414,110.05048],[-6.94566,110.05034],[-6.94566,110.05034]]}]},{"d":"2026-12-26","legs":[{"m":"motor","km":4.123,"p":[[-6.94564,110.05035],[-6.94564,110.05035],[-6.95401,110.06265],[-6.97289,110.07456]]},{"m":"motor","km":4.532,"p":[[-6.97275,110.07317],[-6.97119,110.06241],[-6.95983,110.05323],[-6.94742,110.05277],[-6.94565,110.05034],[-6.94565,110.05034]]},{"m":"motor","km":2.007,"p":[[-6.94564,110.05035],[-6.93505,110.05062],[-6.93712,110.0434],[-6.93712,110.0434]]},{"m":"motor","km":1.939,"p":[[-6.93708,110.04338],[-6.93564,110.05071],[-6.94563,110.05035]]}]},{"d":"2026-12-27","legs":[{"m":"motor","km":13.84,"p":[[-6.94565,110.05034],[-6.94565,110.05034],[-6.95338,110.07242],[-6.94846,110.1077],[-6.92441,110.14584],[-6.92692,110.1659],[-6.92778,110.16617],[-6.92692,110.1659]]},{"m":"motor","km":13.674,"p":[[-6.92766,110.1655],[-6.92766,110.1655],[-6.92642,110.15528],[-6.94628,110.11098],[-6.9564,110.08816],[-6.94987,110.05813],[-6.9456,110.05042],[-6.9456,110.05042]]}]},{"d":"2026-12-28","legs":[{"m":"motor","km":15.198,"p":[[-6.94565,110.05035],[-6.94736,110.05281],[-6.95574,110.08471],[-6.95298,110.10191],[-6.96493,110.11931],[-6.96435,110.15133],[-6.96633,110.16145],[-6.96212,110.18157]]},{"m":"mobil","km":14.852,"p":[[-6.96198,110.18166],[-6.96198,110.18166],[-6.96417,110.15064],[-6.95609,110.11542],[-6.95291,110.07577],[-6.95021,110.05548],[-6.94566,110.05035],[-6.94566,110.05035]]}]},{"d":"2026-12-29","legs":[{"m":"motor","km":0.0,"p":[[-6.94565,110.05034],[-6.94565,110.05034]]},{"m":"motor","km":0.245,"p":[[-6.9895,110.07366],[-6.97577,110.07318],[-6.9895,110.07366],[-6.99144,110.07352],[-6.99144,110.07352]]},{"m":"motor","km":5.871,"p":[[-6.99136,110.07353],[-6.99136,110.07353],[-6.98348,110.07232],[-6.97185,110.0619],[-6.94958,110.05474],[-6.94565,110.05034],[-6.94565,110.05034]]}]},{"d":"2026-12-30","legs":[{"m":"motor","km":14.766,"p":[[-6.94566,110.05034],[-6.96584,110.15912],[-6.96178,110.18187],[-6.96178,110.18187]]},{"m":"motor","km":14.996,"p":[[-6.96191,110.18194],[-6.96342,110.1781],[-6.96642,110.15262],[-6.95276,110.106],[-6.94947,110.05744],[-6.94714,110.05124],[-6.94565,110.05035]]},{"m":"motor","km":4.192,"p":[[-6.94565,110.05035],[-6.97577,110.07318],[-6.97577,110.07318]]},{"m":"motor","km":4.496,"p":[[-6.97581,110.07318],[-6.97581,110.07318],[-6.96634,110.05815],[-6.96258,110.05424],[-6.94565,110.05035]]},{"m":"motor","km":0.566,"p":[[-6.94565,110.05035],[-6.94565,110.05035],[-6.94074,110.05173],[-6.94235,110.05798],[-6.94074,110.05173]]},{"m":"motor","km":0.72,"p":[[-6.94484,110.05825],[-6.94484,110.05825],[-6.94316,110.05195]]},{"m":"motor","km":0.268,"p":[[-6.94312,110.05199],[-6.94312,110.05199],[-6.945,110.05048]]}]},{"d":"2026-12-31","legs":[{"m":"motor","km":42.874,"p":[[-6.94576,110.05029],[-6.94576,110.05029],[-6.94585,110.1115],[-6.92349,110.14695],[-6.98795,110.37203],[-6.98125,110.39709],[-6.98061,110.40025],[-6.98095,110.40226],[-6.97856,110.40753],[-6.978,110.41517],[-6.97383,110.42]]},{"m":"motor","km":1.204,"p":[[-6.9714,110.41958],[-6.96976,110.42279],[-6.97119,110.42632],[-6.97243,110.42517],[-6.97243,110.42517]]},{"m":"mobil","km":0.896,"p":[[-6.97138,110.42361],[-6.96984,110.42282],[-6.96902,110.42454],[-6.96727,110.42611],[-6.96727,110.42611]]},{"m":"motor","km":45.528,"p":[[-6.96884,110.42513],[-6.97658,110.41737],[-6.98454,110.40953],[-6.98528,110.382],[-6.98581,110.34655],[-6.97581,110.33107],[-6.97359,110.29875],[-6.95007,110.27113],[-6.93912,110.25157],[-6.94971,110.23256],[-6.93528,110.20093],[-6.92743,110.15947],[-6.92661,110.14502],[-6.9528,110.10251],[-6.95439,110.06937],[-6.94663,110.05031],[-6.94663,110.05031]]}]}],"home":[-6.9455825,110.0500598],"work":[-6.960263,110.1806607]};
+const W=1080,H=1920,FPS=30,DUR=30,N=FPS*DUR,INTRO=2.2,OUTRO=4.3;
+const SRC={esri:{u:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,a:'Imagery © Esri, Maxar, Earthstar Geographics, GIS User Community',max:16},
+eox:{u:(z,x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`,a:'Sentinel-2 cloudless 2016 by EOX (modified Copernicus data)',max:13}};
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const CITIES=[['Weleri',-6.971,110.07],['Kendal',-6.921,110.204],['Semarang',-6.982,110.419],['Ungaran',-7.139,110.405],['Salatiga',-7.331,110.508],['Boyolali',-7.533,110.596],['Solo',-7.569,110.829]];
+const BULAN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+// Web Mercator in [0,1]
+const merc=([la,lo])=>[(lo+180)/360,(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2];
+const distm=(a,b)=>{const k=111320;return Math.hypot((a[0]-b[0])*k,(a[1]-b[1])*k*Math.cos(a[0]*Math.PI/180))};
+let DAYS,TL,CAM,tiles=new Map,src;
+function prepare(){
+ const priv=$('priv').checked&&DATA.home;
+ DAYS=DATA.days.map((d,i)=>{const col=`hsl(${(i*137.508+10)%360} 100% 60%)`;let km=0;
+  const legs=d.legs.map(l=>{const q=l.p.map(p=>({m:merc(p),hide:priv&&distm(p,DATA.home)<1000}));
+   const len=[0];for(let j=1;j<q.length;j++)len.push(len[j-1]+Math.hypot(q[j].m[0]-q[j-1].m[0],q[j].m[1]-q[j-1].m[1]));
+   const o={mode:l.m,km:l.km,q,len,start:km};km+=l.km;return o});
+  return{date:new Date(d.d+'T12:00:00'),col,legs,km}});
+ // time per day grows with the square root of its distance
+ const w=DAYS.map(d=>Math.sqrt(d.km)+2),sum=w.reduce((a,b)=>a+b);let t=INTRO,base=0;
+ TL=DAYS.map((d,i)=>{const o={a:t,b:t+=w[i]/sum*(DUR-INTRO-OUTRO),base};base+=d.km;return o});
+ buildCamera();
+}
+function bbox(days){let a=1,b=1,c=0,d=0;for(const x of days)for(const l of x.legs)for(const{m}of l.q){a=Math.min(a,m[0]);b=Math.min(b,m[1]);c=Math.max(c,m[0]);d=Math.max(d,m[1])}return[a,b,c,d]}
+function fit([a,b,c,d],minKm=9){const min=minKm/40000;
+ const z=Math.log2(Math.min(840/256/Math.max(c-a,min),1000/256/Math.max(d-b,min)));
+ return[(a+c)/2,(b+d)/2+40/(256*2**z),z]}
+function buildCamera(){
+ const all=fit(bbox(DAYS)),wide=[all[0],all[1],all[2]-2.6],raw=[];
+ for(let f=0;f<N;f++){const t=f/FPS;
+  if(t<INTRO-.5)raw.push(t<.5?wide:all);else if(t>DUR-OUTRO-.2)raw.push(all);
+  else{const s=DAYS.filter((d,i)=>TL[i].b>t-.7&&TL[i].a<t+1.3);raw.push(s.length?fit(bbox(s)):all)}}
+ const R=24;CAM=raw.map((_,f)=>{let s=[0,0,0],n=0;for(let k=-R;k<=R;k++){const r=raw[Math.max(0,Math.min(N-1,f+k))],wt=R+1-Math.abs(k);for(let j=0;j<3;j++)s[j]+=r[j]*wt;n+=wt}return s.map(v=>v/n)});
+}
+function view(f){const[cx,cy,z]=CAM[f],s=256*2**z,tz=Math.max(3,Math.min(src.max,Math.round(z))),n=2**tz,ts=s/n;
+ const x0=cx-W/2/s,y0=cy-H/2/s,list=[];
+ for(let x=Math.floor(x0*n);x<=Math.floor((x0+W/s)*n);x++)for(let y=Math.floor(y0*n);y<=Math.floor((y0+H/s)*n);y++)
+  if(y>=0&&y<n)list.push([tz,(x%n+n)%n,y,(x/n-x0)*s,(y/n-y0)*s,ts]);
+ return{list,P:m=>[(m[0]-x0)*s,(m[1]-y0)*s]}}
+async function loadTiles(){
+ const need=new Map;for(let f=0;f<N;f++)for(const[z,x,y]of view(f).list)need.set(`${z}/${x}/${y}`,[z,x,y]);
+ const q=[...need].filter(([k])=>!tiles.has(k));let done=0,fail=0;const total=q.length;
+ await Promise.all(Array.from({length:8},async()=>{let it;while((it=q.pop())){const[k,[z,x,y]]=it;
+  for(let a=0;a<3;a++){try{const r=await fetch(src.u(z,x,y),{signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;tiles.set(k,await createImageBitmap(await r.blob()));break}catch(e){if(a==2)fail++}}
+  $('st').textContent=`Memuat peta satelit ${++done}/${total}…`}}));
+ return{total,fail}}
+const F=(px,w=800)=>`${w} ${px}px system-ui,-apple-system,Roboto,sans-serif`;
+function text(s,x,y,size,col='#fff',al='center',w){g.font=F(size,w);g.textAlign=al;g.shadowColor='#000c';g.shadowBlur=14;g.fillStyle=col;g.fillText(s,x,y);g.shadowBlur=0}
+function box(x,y,w,h){g.fillStyle='rgba(8,12,18,.62)';g.beginPath();g.roundRect(x,y,w,h,36);g.fill()}
+function stroke(leg,upto,P){ // draws up to mercator length, returns head
+ const{q,len}=leg;let pen=false,head=q[0];g.beginPath();
+ for(let j=0;j<q.length;j++){let p=q[j],stop=false;
+  if(len[j]>upto){const a=q[j-1],k=(upto-len[j-1])/(len[j]-len[j-1]);p={m:[a.m[0]+(p.m[0]-a.m[0])*k,a.m[1]+(p.m[1]-a.m[1])*k],hide:p.hide||a.hide};stop=true}
+  head=p;if(p.hide){pen=false}else{const[x,y]=P(p.m);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true}
+  if(stop)break}
+ g.stroke();return head}
+function draw(f){
+ const t=f/FPS,v=view(f);g.fillStyle='#10202c';g.fillRect(0,0,W,H);
+ for(const[z,x,y,px,py,s]of v.list){const im=tiles.get(`${z}/${x}/${y}`);if(im)g.drawImage(im,px,py,s+.8,s+.8)}
+ g.fillStyle='rgba(0,0,0,.14)';g.fillRect(0,0,W,H);g.lineJoin=g.lineCap='round';
+ let cur=-1,km=0,motor=0,car=0,head=null,mode='motor';
+ DAYS.forEach((d,i)=>{const T=TL[i];if(t<T.a)return;const prog=Math.min(1,(t-T.a)/(T.b-T.a)),upto=prog*d.km;cur=i;
+  const live=t<T.b;
+  for(const l of d.legs){if(upto<l.start)break;const k=l.km?Math.min(1,(upto-l.start)/l.km):1,L=k*l.len.at(-1);
+   km+=l.km*k;if(l.mode=='motor')motor+=l.km*k;if(l.mode=='mobil')car+=l.km*k;
+   g.globalAlpha=live?1:.85;g.strokeStyle='#000a';g.lineWidth=live?17:9;stroke(l,L,v.P);
+   g.strokeStyle=d.col;g.lineWidth=live?11:5;const h=stroke(l,L,v.P);g.globalAlpha=1;
+   if(live){head=h;mode=l.mode}}});
+ for(const[n,la,lo]of CITIES){const[x,y]=v.P(merc([la,lo]));if(x<60||x>W-60||y<520||y>1500)continue;
+  g.fillStyle='#fff';g.beginPath();g.arc(x,y,6,0,7);g.fill();text(n,x,y-16,32,'#fff','center',700)}
+ if(head&&!head.hide){const[x,y]=v.P(head.m);g.fillStyle='#fff';g.beginPath();g.arc(x,y,34,0,7);g.fill();g.strokeStyle=DAYS[cur].col;g.lineWidth=8;g.stroke();
+  g.font=F(38);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText({motor:'🏍️',mobil:'🚗',jalan:'🚶'}[mode]||'📍',x,y+3);g.textBaseline='alphabetic'}
+ const fmt=n=>Math.round(n).toLocaleString('id-ID'),end=t>DUR-OUTRO;
+ const d0=DAYS[0].date,d1=DAYS.at(-1).date,dm=d=>`${d.getDate()} ${BULAN[d.getMonth()]}`;
+ box(90,150,900,330);
+ text('PERJALANAN SAYA 2026',540,220,46,'#ffd166');
+ text(fmt(km),540,375,160);text('KILOMETER',540,440,38,'#cfd8e3');
+ box(90,1500,900,210);
+ if(end){text(`${DAYS.length} hari di jalan`,540,1578,54);text(`${dm(d0)} – ${dm(d1)} 2026`,540,1635,36,'#cfd8e3','center',600)}
+ else{const d=DAYS[Math.max(cur,0)];g.fillStyle=d.col;g.fillRect(130,1530,14,85);
+  text(`${HARI[d.date.getDay()]}, ${dm(d.date)}`,170,1590,52,'#fff','left');text(`+${fmt(d.km)} km`,940,1590,48,d.col,'right')}
+ text(`🏍️ ${fmt(motor)} km      🚗 ${fmt(car)} km`,540,1688,38);
+ text(src.a,540,1895,22,'#fffc','center',500);
+}
+let raf=0,busy=false;
+const enable=on=>{for(const i of['load','play','rec','src','priv'])$(i).disabled=!on};
+$('load').onclick=async()=>{enable(false);src=SRC[$('src').value];tiles=new Map;prepare();
+ const{total,fail}=await loadTiles();enable(true);
+ if(fail>total*.05){$('play').disabled=$('rec').disabled=true;$('st').textContent=`${fail} dari ${total} potongan peta gagal dimuat. Cek internet, lalu coba lagi atau ganti sumber peta.`;return}
+ draw(N-1);$('st').textContent='Peta siap. Lihat pratinjau atau langsung buat video.'};
+$('src').onchange=$('priv').onchange=()=>{cancelAnimationFrame(raf);$('play').disabled=$('rec').disabled=true;$('st').textContent='Pengaturan berubah, tekan "Muat peta" lagi.'};
+$('play').onclick=()=>{cancelAnimationFrame(raf);const s=performance.now();const loop=n=>{const f=Math.max(0,Math.floor((n-s)/1000*FPS));draw(Math.min(f,N-1));if(f<N-1)raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)};
+function offer(blob,ext){const a=$('dl');a.href=URL.createObjectURL(blob);a.download='perjalanan-2026.'+ext;a.textContent=`⬇ Unduh video (${(blob.size/1e6).toFixed(1)} MB, .${ext})`;a.click();
+ $('st').textContent='Selesai. Jika unduhan tidak mulai, tekan tautan di bawah.'}
+async function h264(){if(!window.VideoEncoder)return;for(const codec of['avc1.640028','avc1.4d0028','avc1.420028','avc1.640032']){
+ const c={codec,width:W,height:H,bitrate:10e6,framerate:FPS};if((await VideoEncoder.isConfigSupported(c)).supported)return c}}
+async function encodeMp4(cfg){ // frame by frame, so slow devices still get smooth video
+ const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H},fastStart:'in-memory'});
+ let err;const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>err=e});enc.configure(cfg);
+ for(let f=0;f<N;f++){if(err)throw err;draw(f);const vf=new VideoFrame(cv,{timestamp:f*1e6/FPS,duration:1e6/FPS});enc.encode(vf,{keyFrame:f%60==0});vf.close();
+  while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,5));
+  if(f%10==0){$('st').textContent=`Membuat video ${Math.round(f/N*100)}%… biarkan tab ini tetap terbuka.`;await new Promise(r=>setTimeout(r))}}
+ await enc.flush();if(err)throw err;mux.finalize();offer(new Blob([mux.target.buffer],{type:'video/mp4'}),'mp4')}
+function recordLive(){return new Promise((res,rej)=>{
+ const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+ if(!type)return rej(new Error('Browser ini tidak bisa merekam video. Pakai Chrome terbaru.'));
+ const r=new MediaRecorder(cv.captureStream(FPS),{mimeType:type,videoBitsPerSecond:10e6}),parts=[];
+ r.ondataavailable=e=>parts.push(e.data);r.onstop=()=>{offer(new Blob(parts,{type}),type.includes('mp4')?'mp4':'webm');res()};
+ draw(0);r.start();$('st').textContent='Merekam 30 detik, jangan pindah tab…';const s=performance.now();
+ const loop=n=>{const f=Math.max(0,Math.floor((n-s)/1000*FPS));draw(Math.min(f,N-1));f<N+6?raf=requestAnimationFrame(loop):r.stop()};raf=requestAnimationFrame(loop)})}
+$('rec').onclick=async()=>{cancelAnimationFrame(raf);enable(false);
+ try{const cfg=await h264().catch(()=>null);if(cfg)await encodeMp4(cfg);else await recordLive()}catch(e){$('st').textContent='Gagal: '+e.message}
+ enable(true)};
+</script></body></html>
